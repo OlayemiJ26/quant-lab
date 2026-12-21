@@ -4,6 +4,7 @@ Services feed records in and act on what comes out; everything here is plain Pyt
 can be tested exactly, and replayed from stored data to give the same answers as live.
 """
 
+from qcore.stream.bars import BarBuilder
 from qcore.stream.dedupe import DedupeResult, TradeDeduplicator
 
-__all__ = ["DedupeResult", "TradeDeduplicator"]
+__all__ = ["BarBuilder", "DedupeResult", "TradeDeduplicator"]
