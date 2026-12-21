@@ -6,7 +6,7 @@ Repo: `OlayemiJ26/quant-lab` (public). Last updated: 2026-12-21.
 
 | Phase | Scope | Est. part-time weeks | Spec | Build mode | Status |
 | --- | --- | --- | --- | --- | --- |
-| 1 | Data platform and dashboard shell | 5 | [signed off 2026-12-21](docs/specs/phase-1.md) | Hybrid | In progress: milestone 1 |
+| 1 | Data platform and dashboard shell | 5 | [signed off 2026-12-21](docs/specs/phase-1.md) | Hybrid | In progress: milestone 3 next |
 | 2 | Rates and FX | 6 | Not started | Not chosen | Not started |
 | 3 | Equities and vol, Credit, Commodities | 8 | Not started | Not chosen | Not started |
 | 4 | Portfolio book and Research lab | 7 | Not started | Not chosen | Not started |
@@ -21,8 +21,8 @@ Hybrid build: **pair-built** = `qcore.data` (schemas, snapshot, calendars, day c
 | # | Milestone | Mode | Status |
 | --- | --- | --- | --- |
 | 1 | Repo skeleton, Compose stubs, CI, this file | Full | Done: PR #1, CI green (Python, web, images) |
-| 2 | `qcore.data`: schemas, snapshot, calendars, day counts | Pair | Next |
-| 3 | Streaming: ingest, Redpanda topics, bar builder | Hybrid | Not started |
+| 2 | `qcore.data`: schemas, snapshot, calendars, day counts | Pair | Done: PR #2 (Trade, Quote, Bar, DailyObservation, Snapshot, calendars, day counts; 91 tests) |
+| 3 | Streaming: ingest, Redpanda topics, bar builder | Hybrid | Next |
 | 4 | Storage: kdb handler, end-of-day write-down, archiver | Full | Not started |
 | 5 | Bulk and daily loaders, scale test | Full | Not started |
 | 6 | API: snapshot, history, health; live and replay | Full | Not started |
@@ -35,6 +35,11 @@ Hybrid build: **pair-built** = `qcore.data` (schemas, snapshot, calendars, day c
 - [ ] FRED API key (owner) - needed by milestone 5. Goes in `.env` as `FRED_API_KEY`.
 - [ ] Phase A server: provider, region (UK/EU) and size - Claude proposes options and costs before milestone 8; nothing bought without the owner's go-ahead.
 - [ ] Pin image versions for Redpanda and SeaweedFS after the first pull on the server.
+
+## Deferred by design
+
+- US calendars (Fed vs bond market, e.g. Good Friday): Phase 2, with SOFR and Treasuries.
+- ACT/ACT ICMA and 30/360 end-of-February rules: when bonds and swaps need them.
 
 ## Decisions
 
