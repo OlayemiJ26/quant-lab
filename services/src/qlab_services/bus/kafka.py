@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import json
 import logging
+import time
 from collections.abc import Callable
 from typing import Any
 
-from confluent_kafka import Consumer, KafkaError, Message, Producer
+from confluent_kafka import Consumer, KafkaError, Message, Producer, TopicPartition
 from confluent_kafka.schema_registry import SchemaRegistryClient
 from confluent_kafka.schema_registry.avro import AvroDeserializer, AvroSerializer
 from confluent_kafka.serialization import MessageField, SerializationContext
@@ -78,13 +79,30 @@ class RecordProducer:
 
 
 class RecordConsumer:
-    """Reads Avro records from one topic. Offsets are stored only after processing."""
+    """Reads Avro records from one or more topics. Offsets are stored only after processing.
 
-    def __init__(self, bootstrap: str, registry_url: str, group: str, topic: str) -> None:
-        schema, _, from_dict = _CODECS[topic]
+    Args:
+        rewind_s: If set, each partition assigned to this consumer starts from the first
+            message at or after ``now - rewind_s`` instead of the committed offset. The bar
+            builder uses this to rebuild the windows it lost in a restart (ADR 0006).
+    """
+
+    def __init__(
+        self,
+        bootstrap: str,
+        registry_url: str,
+        group: str,
+        topic: str | list[str],
+        rewind_s: float | None = None,
+    ) -> None:
+        topic_list = [topic] if isinstance(topic, str) else list(topic)
         registry = SchemaRegistryClient({"url": registry_url})
-        self.topic = topic
-        self._deserializer = AvroDeserializer(registry, json.dumps(schema), from_dict)
+        self.topic = topic_list[0]
+        self._deserializers = {
+            t: AvroDeserializer(registry, json.dumps(_CODECS[t][0]), _CODECS[t][2])
+            for t in topic_list
+        }
+        self._rewind_s = rewind_s
         self._consumer = Consumer(
             {
                 "bootstrap.servers": bootstrap,
@@ -93,7 +111,20 @@ class RecordConsumer:
                 "enable.auto.offset.store": False,  # we store after handling each record
             }
         )
-        self._consumer.subscribe([topic])
+        self._consumer.subscribe(topic_list, on_assign=self._on_assign)
+
+    def _on_assign(self, consumer: Consumer, partitions: list[TopicPartition]) -> None:
+        if self._rewind_s is None:
+            return
+        since_ms = int((time.time() - self._rewind_s) * 1000)
+        found = consumer.offsets_for_times(
+            [TopicPartition(p.topic, p.partition, since_ms) for p in partitions], timeout=10
+        )
+        # No message since then: offset < 0, so fall back to the committed offset.
+        consumer.assign(
+            [f if f.offset >= 0 else TopicPartition(f.topic, f.partition) for f in found]
+        )
+        log.info("rewound partitions by %.0f s", self._rewind_s)
 
     def poll(self, timeout_s: float) -> tuple[Record, Message] | None:
         msg = self._consumer.poll(timeout_s)
@@ -102,14 +133,22 @@ class RecordConsumer:
         if msg.error():
             log.warning("consumer error: %s", msg.error())
             return None
-        record = self._deserializer(
-            msg.value(), SerializationContext(self.topic, MessageField.VALUE)
+        topic = msg.topic() or self.topic
+        record = self._deserializers[topic](
+            msg.value(), SerializationContext(topic, MessageField.VALUE)
         )
         return record, msg
 
     def done(self, msg: Message) -> None:
         """Mark ``msg`` handled; its offset is committed on the next auto-commit."""
         self._consumer.store_offsets(msg)
+
+    def store(self, offsets: dict[tuple[str, int], int]) -> None:
+        """Store explicit next-offsets per (topic, partition); committed on the next auto-commit."""
+        if offsets:
+            self._consumer.store_offsets(
+                offsets=[TopicPartition(t, p, o) for (t, p), o in offsets.items()]
+            )
 
     def close(self) -> None:
         self._consumer.close()
