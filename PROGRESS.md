@@ -6,7 +6,7 @@ Repo: `OlayemiJ26/quant-lab` (public). Last updated: 2026-12-21.
 
 | Phase | Scope | Est. part-time weeks | Spec | Build mode | Status |
 | --- | --- | --- | --- | --- | --- |
-| 1 | Data platform and dashboard shell | 5 | [signed off 2026-12-21](docs/specs/phase-1.md) | Hybrid | In progress: milestone 3 next |
+| 1 | Data platform and dashboard shell | 5 | [signed off 2026-12-21](docs/specs/phase-1.md) | Hybrid | In progress: milestone 3 in review |
 | 2 | Rates and FX | 6 | Not started | Not chosen | Not started |
 | 3 | Equities and vol, Credit, Commodities | 8 | Not started | Not chosen | Not started |
 | 4 | Portfolio book and Research lab | 7 | Not started | Not chosen | Not started |
@@ -22,8 +22,8 @@ Hybrid build: **pair-built** = `qcore.data` (schemas, snapshot, calendars, day c
 | --- | --- | --- | --- |
 | 1 | Repo skeleton, Compose stubs, CI, this file | Full | Done: PR #1, CI green (Python, web, images) |
 | 2 | `qcore.data`: schemas, snapshot, calendars, day counts | Pair | Done: PR #2 (Trade, Quote, Bar, DailyObservation, Snapshot, calendars, day counts; 91 tests) |
-| 3 | Streaming: ingest, Redpanda topics, bar builder | Hybrid | Next |
-| 4 | Storage: kdb handler, end-of-day write-down, archiver | Full | Not started |
+| 3 | Streaming: ingest, Redpanda topics, bar builder | Hybrid | In review: PR #3, CI green incl. Redpanda integration test. Live exchange feeds untested until milestone 8 |
+| 4 | Storage: kdb handler, end-of-day write-down, archiver; rebuild open bars on restart (ADR 0006) | Full | Next |
 | 5 | Bulk and daily loaders, scale test | Full | Not started |
 | 6 | API: snapshot, history, health; live and replay | Full | Not started |
 | 7 | Dashboard shell: menu, top bar, two pages, placeholders | Full | Not started |

@@ -1,4 +1,6 @@
-from qlab_runtime import run_stub_service
+import asyncio
+
+from qlab_services.ingest.service import main
 
 if __name__ == "__main__":
-    run_stub_service("ingest", built_in="milestone 3")
+    asyncio.run(main())

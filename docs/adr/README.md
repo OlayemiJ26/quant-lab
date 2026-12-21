@@ -9,3 +9,4 @@ Each record states the decision, the options weighed, and the trade-off accepted
 | [0003](0003-kdb-x-only-in-phase-1.md) | KDB-X as the only intraday store in Phase 1 | Accepted |
 | [0004](0004-seaweedfs-for-s3.md) | SeaweedFS for S3-compatible storage | Accepted |
 | [0005](0005-avro-with-schema-registry.md) | Avro records with a schema registry | Accepted |
+| [0006](0006-bar-builder-delivery-and-restarts.md) | Bar builder: at least once, partial bars on restart until milestone 4 | Accepted |
