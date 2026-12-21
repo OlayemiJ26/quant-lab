@@ -1,0 +1,145 @@
+# Quant Lab: the whole Phase 1 stack on one host.
+#   docker compose -f infra/compose.yaml up --build
+#   docker compose -f infra/compose.yaml --profile kdb up --build   # adds KDB-X (needs a licence)
+name: quant-lab
+
+x-python-service: &python-service
+  build:
+    context: ..
+    dockerfile: services/Dockerfile
+  env_file:
+    - path: ../.env
+      required: false
+  restart: unless-stopped
+  depends_on:
+    redpanda:
+      condition: service_healthy
+
+services:
+  redpanda:
+    image: redpandadata/redpanda:${REDPANDA_TAG:-latest}
+    command:
+      - redpanda
+      - start
+      - --mode=dev-container
+      - --smp=1
+      - --kafka-addr=internal://0.0.0.0:9092,external://0.0.0.0:19092
+      - --advertise-kafka-addr=internal://redpanda:9092,external://localhost:19092
+      - --schema-registry-addr=internal://0.0.0.0:8081,external://0.0.0.0:18081
+      - --pandaproxy-addr=internal://0.0.0.0:8082,external://0.0.0.0:18082
+    ports:
+      - "19092:19092"
+      - "18081:18081"
+    volumes:
+      - redpanda-data:/var/lib/redpanda/data
+    healthcheck:
+      test: ["CMD-SHELL", "rpk cluster health | grep -E 'Healthy:.+true' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  console:
+    image: redpandadata/console:${REDPANDA_CONSOLE_TAG:-latest}
+    environment:
+      KAFKA_BROKERS: redpanda:9092
+      KAFKA_SCHEMAREGISTRY_ENABLED: "true"
+      KAFKA_SCHEMAREGISTRY_URLS: http://redpanda:8081
+    ports:
+      - "8080:8080"
+    depends_on:
+      redpanda:
+        condition: service_healthy
+    restart: unless-stopped
+
+  s3:
+    image: chrislusf/seaweedfs:${SEAWEEDFS_TAG:-latest}
+    command: server -s3 -dir=/data -ip.bind=0.0.0.0
+    ports:
+      - "8333:8333"
+    volumes:
+      - s3-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:9333/cluster/status || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  ingest:
+    <<: *python-service
+    build:
+      context: ..
+      dockerfile: services/Dockerfile
+      args: { SERVICE: ingest }
+
+  bar-builder:
+    <<: *python-service
+    build:
+      context: ..
+      dockerfile: services/Dockerfile
+      args: { SERVICE: bar_builder }
+
+  kdb-handler:
+    <<: *python-service
+    build:
+      context: ..
+      dockerfile: services/Dockerfile
+      args: { SERVICE: kdb_handler }
+
+  archiver:
+    <<: *python-service
+    build:
+      context: ..
+      dockerfile: services/Dockerfile
+      args: { SERVICE: archiver }
+    depends_on:
+      redpanda: { condition: service_healthy }
+      s3: { condition: service_healthy }
+
+  loaders:
+    <<: *python-service
+    build:
+      context: ..
+      dockerfile: services/Dockerfile
+      args: { SERVICE: loaders }
+
+  api:
+    <<: *python-service
+    build:
+      context: ..
+      dockerfile: services/Dockerfile
+      args: { SERVICE: api }
+    ports:
+      - "8000:8000"
+
+  web:
+    build:
+      context: ../web
+    ports:
+      - "3000:3000"
+    environment:
+      API_URL: http://api:8000
+    depends_on:
+      api: { condition: service_healthy }
+    restart: unless-stopped
+
+  kdb:
+    profiles: ["kdb"]
+    build:
+      context: ./kdb
+      secrets: [kdb_license]
+    ports:
+      - "5010:5010"
+    volumes:
+      - kdb-data:/data
+    restart: unless-stopped
+
+secrets:
+  kdb_license:
+    environment: KDB_LICENSE_B64
+
+volumes:
+  redpanda-data:
+  s3-data:
+  kdb-data:

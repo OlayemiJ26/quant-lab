@@ -1,0 +1,11 @@
+# Architecture decision records
+
+Each record states the decision, the options weighed, and the trade-off accepted. They feed the "system design decisions" part of each section's docs.
+
+| # | Decision | Status |
+| --- | --- | --- |
+| [0001](0001-monorepo-and-stack.md) | One monorepo: `qcore` + FastAPI + Next.js | Accepted |
+| [0002](0002-redpanda-as-kafka.md) | Redpanda as the Kafka-compatible bus | Accepted |
+| [0003](0003-kdb-x-only-in-phase-1.md) | KDB-X as the only intraday store in Phase 1 | Accepted |
+| [0004](0004-seaweedfs-for-s3.md) | SeaweedFS for S3-compatible storage | Accepted |
+| [0005](0005-avro-with-schema-registry.md) | Avro records with a schema registry | Accepted |
