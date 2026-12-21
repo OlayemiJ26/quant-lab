@@ -11,6 +11,8 @@ dependencies = [
     "websockets>=14",
     "confluent-kafka[avro,schemaregistry]>=2.6",
     "fastavro>=1.9",
+    "pykx>=3.1",
+    "pyarrow>=18",
 ]
 
 [tool.uv.sources]

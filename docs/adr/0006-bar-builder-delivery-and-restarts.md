@@ -1,6 +1,6 @@
 # 0006: Bar builder delivery guarantees and restarts
 
-Date: 2026-12-21. Status: accepted for Phase 1, revisit in milestone 4.
+Date: 2026-12-21. Status: accepted; restart fix added in milestone 4 (see Update).
 
 ## Context
 The bar builder keeps open windows in memory. It reads trades from `md.trades.v1` and
@@ -24,3 +24,10 @@ writes bars to `md.bars.1s.v1` and `md.bars.1m.v1`.
 ## Trade-offs accepted
 Until milestone 4, a restart can leave one partial bar per symbol per interval. It is visible
 on the Data and ops page as a gap in trade counts and is never silent.
+
+## Update (milestone 4)
+On every start the bar builder now rewinds its consumer 180 seconds (by Kafka message time)
+and rebuilds the open windows from those trades. Bars that start in the first 10 seconds of
+the rewound period, or before it, are skipped because they would miss earlier trades. The
+1-second clock only closes windows once the consumer has caught up, so replayed windows close
+on replayed trade times, exactly as they did live.
