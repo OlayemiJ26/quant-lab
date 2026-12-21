@@ -20,7 +20,7 @@ Hybrid build: **pair-built** = `qcore.data` (schemas, snapshot, calendars, day c
 
 | # | Milestone | Mode | Status |
 | --- | --- | --- | --- |
-| 1 | Repo skeleton, Compose stubs, CI, this file | Full | Done locally, waiting for the GitHub repo to push |
+| 1 | Repo skeleton, Compose stubs, CI, this file | Full | Done: PR #1, CI green (Python, web, images) |
 | 2 | `qcore.data`: schemas, snapshot, calendars, day counts | Pair | Next |
 | 3 | Streaming: ingest, Redpanda topics, bar builder | Hybrid | Not started |
 | 4 | Storage: kdb handler, end-of-day write-down, archiver | Full | Not started |
@@ -31,7 +31,6 @@ Hybrid build: **pair-built** = `qcore.data` (schemas, snapshot, calendars, day c
 
 ## Open items
 
-- [ ] Create the GitHub repo (owner) - needed to push milestone 1.
 - [ ] KDB-X Community licence from the KX Developer Center (owner) - needed by milestone 4. Goes in `.env` as `KDB_LICENSE_B64`.
 - [ ] FRED API key (owner) - needed by milestone 5. Goes in `.env` as `FRED_API_KEY`.
 - [ ] Phase A server: provider, region (UK/EU) and size - Claude proposes options and costs before milestone 8; nothing bought without the owner's go-ahead.
