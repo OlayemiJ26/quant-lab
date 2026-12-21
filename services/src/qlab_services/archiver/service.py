@@ -26,6 +26,7 @@ def s3_from_env() -> tuple[fs.FileSystem, str]:
         endpoint_override=host,
         scheme=scheme,
         region="us-east-1",
+        allow_bucket_creation=True,
         access_key=os.environ.get("S3_ACCESS_KEY"),
         secret_key=os.environ.get("S3_SECRET_KEY"),
     )

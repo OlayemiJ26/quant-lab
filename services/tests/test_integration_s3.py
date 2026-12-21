@@ -24,6 +24,7 @@ def test_hour_of_trades_lands_in_s3_and_reads_back() -> None:
         endpoint_override=host,
         scheme=scheme,
         region="us-east-1",
+        allow_bucket_creation=True,
         access_key="any",
         secret_key="any",
     )
