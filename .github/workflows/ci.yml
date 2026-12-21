@@ -79,9 +79,7 @@ jobs:
         run: |
           curl -sSLO --fail-with-body \
             https://portal.dl.kx.com/assets/raw/kdb-x/install_kdb/~latest~/install_kdb.sh
-          echo "--- installer help ---"; bash install_kdb.sh --help < /dev/null | head -60 || true
-          echo "--- installer prompts ---"; grep -nE 'read |select |case |\) *#|--[a-z-]+\)' install_kdb.sh | head -80 || true
-          timeout 300 bash install_kdb.sh --b64lic "$KDB_LICENSE_B64" < /dev/null
+          TERM=dumb timeout 600 bash install_kdb.sh --b64lic "$KDB_LICENSE_B64" --non-interactive < /dev/null
           Q=$(find "$HOME" -type f -name q -perm -u+x | head -1)
           echo "q binary: $Q"; test -n "$Q"
           echo "Q=$Q" >> "$GITHUB_ENV"

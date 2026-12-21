@@ -9,7 +9,8 @@ RUN --mount=type=secret,id=kdb_license \
     test -s /run/secrets/kdb_license || (echo "KDB_LICENSE_B64 is not set" && exit 1); \
     curl -sSLO --fail-with-body \
       https://portal.dl.kx.com/assets/raw/kdb-x/install_kdb/~latest~/install_kdb.sh \
-    && bash install_kdb.sh --b64lic "$(cat /run/secrets/kdb_license)" \
+    && TERM=dumb bash install_kdb.sh --b64lic "$(cat /run/secrets/kdb_license)" \
+         --non-interactive < /dev/null \
     && rm install_kdb.sh
 ENV PATH="/root/.kx/bin:${PATH}"
 COPY q /opt/qlab
