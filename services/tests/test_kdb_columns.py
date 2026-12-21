@@ -66,14 +66,14 @@ def test_q_types_symbols_longs_floats_timestamps() -> None:
     assert isinstance(q["sym"], kx.SymbolVector)
     assert isinstance(q["tradeId"], kx.LongVector)
     assert isinstance(q["price"], kx.FloatVector)
-    assert isinstance(q["time"], kx.TimestampVector)
-    assert q["time"].py()[0].isoformat() == "2025-12-21T10:30:00.123456"
+    assert isinstance(q["time"], kx.LongVector)  # cast to timestamp inside q
+    assert q["time"].py() == [T0 - 946_684_800_000_000_000]  # ns since 2000
     assert isinstance(to_q(columns_for("trade", [TRADE])), kx.Dictionary)
 
 
 def test_missing_exchange_time_becomes_q_null() -> None:
     q = q_vectors(columns_for("quote", [QUOTE]))
-    assert str(q["exchTime"].py()[0]) == "NaT"
+    assert q["exchTime"].py(raw=True) == [-(2**63)]  # q's null long: "p"$ makes it 0Np
 
 
 def test_batcher_sends_per_table_and_releases_handles_only_after_success() -> None:

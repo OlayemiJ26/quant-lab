@@ -10,7 +10,9 @@
 .qlab.rows:.qlab.tables!count each value each .qlab.tables;
 
 / Called by the kdb handler: t is a table name, d a dict of columns in schema order.
+/ Time columns arrive as longs (ns since 2000, nulls as 0N) and are cast to timestamps.
 .qlab.upd:{[t;d]
+  d:@[d;.qlab.timeCols inter key d;"p"$];
   $[t in .qlab.keyed; t upsert `sym`venue`time xkey flip d; t insert flip d];
   .qlab.rows[t]+:count first d;
   count first d}

@@ -20,13 +20,19 @@ TOPIC_TABLE = {
     BARS_1M.name: "bar1m",
 }
 
-NULL_NS = np.iinfo(np.int64).min  # becomes q's null timestamp (0Np)
+# q timestamps count nanoseconds from 2000-01-01; ours count from 1970-01-01.
+Q_EPOCH_OFFSET_NS = 946_684_800_000_000_000
+Q_NULL = np.iinfo(np.int64).min  # q's null long; "p"$ turns it into the null timestamp 0Np
+TIME_COLUMNS = {"time", "ingestTime", "exchTime"}
 
 
 def _times(values: Sequence[int | None]) -> np.ndarray:
-    return np.array([NULL_NS if v is None else v for v in values], dtype="int64").view(
-        "datetime64[ns]"
-    )
+    """Raw q timestamp values (ns since 2000), with missing times as q's null.
+
+    Sent as longs and cast with ``"p"$`` inside q, because converting through a timestamp
+    type shifts the null marker as well, so q would no longer see it as null.
+    """
+    return np.array([Q_NULL if v is None else v - Q_EPOCH_OFFSET_NS for v in values], dtype="int64")
 
 
 def _f(values: Sequence[float]) -> np.ndarray:

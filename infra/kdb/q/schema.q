@@ -15,3 +15,4 @@ bar1m:`sym`venue`time xkey 0#0!bar1s;
 
 .qlab.tables:`trade`quote`bar1s`bar1m;
 .qlab.keyed:`bar1s`bar1m;
+.qlab.timeCols:`time`ingestTime`exchTime;   / sent as raw longs, cast here
