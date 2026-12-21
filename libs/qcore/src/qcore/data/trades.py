@@ -6,16 +6,18 @@ anything else sees it, so the bar builder, kdb and Parquet never deal with venue
 
 from __future__ import annotations
 
-import math
-import re
 from dataclasses import dataclass
 from enum import StrEnum
 
-# How far an exchange timestamp may run ahead of our own clock before we call it bad data.
-# Exchange and server clocks are never perfectly in step; 5 s is generous for NTP-synced hosts.
-MAX_CLOCK_SKEW_NS = 5_000_000_000
+from qcore.data._checks import (
+    MAX_CLOCK_SKEW_NS,
+    InvalidRecordError,
+    check_positive,
+    check_symbol,
+    check_timestamps,
+)
 
-_SYMBOL_RE = re.compile(r"^[A-Z0-9]{2,20}$")
+__all__ = ["MAX_CLOCK_SKEW_NS", "InvalidTradeError", "Side", "Trade", "Venue"]
 
 
 class Venue(StrEnum):
@@ -30,7 +32,7 @@ class Side(StrEnum):
     SELL = "sell"
 
 
-class InvalidTradeError(ValueError):
+class InvalidTradeError(InvalidRecordError):
     """Raised when a trade fails validation; the message says which rule failed."""
 
 
@@ -62,23 +64,15 @@ class Trade:
     ingest_ts_ns: int
 
     def __post_init__(self) -> None:
-        if not _SYMBOL_RE.match(self.symbol):
-            raise InvalidTradeError(
-                f"symbol {self.symbol!r} must be 2-20 upper-case letters or digits"
-            )
-        if self.trade_id < 0:
-            raise InvalidTradeError(f"trade_id {self.trade_id} must be non-negative")
-        for name in ("price", "quantity"):
-            value = getattr(self, name)
-            if not math.isfinite(value) or value <= 0:
-                raise InvalidTradeError(f"{name} {value!r} must be a finite number above zero")
-        if self.exchange_ts_ns <= 0 or self.ingest_ts_ns <= 0:
-            raise InvalidTradeError("timestamps must be positive nanoseconds since the epoch")
-        if self.exchange_ts_ns > self.ingest_ts_ns + MAX_CLOCK_SKEW_NS:
-            raise InvalidTradeError(
-                "exchange timestamp is more than "
-                f"{MAX_CLOCK_SKEW_NS / 1e9:.0f} s after it was received"
-            )
+        try:
+            check_symbol(self.symbol)
+            if self.trade_id < 0:
+                raise InvalidRecordError(f"trade_id {self.trade_id} must be non-negative")
+            check_positive("price", self.price)
+            check_positive("quantity", self.quantity)
+            check_timestamps(self.exchange_ts_ns, self.ingest_ts_ns)
+        except InvalidRecordError as err:
+            raise InvalidTradeError(str(err)) from None
 
     @property
     def notional(self) -> float:

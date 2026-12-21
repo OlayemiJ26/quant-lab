@@ -31,3 +31,6 @@ data/kdb/
 .idea/
 .vscode/
 web/tsconfig.tsbuildinfo
+
+# Private notes (kept in a private Claude doc, never published)
+docs/learning-log.md
