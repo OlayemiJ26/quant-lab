@@ -1,0 +1,149 @@
+"""Avro schemas for every topic, and conversion between records and Avro dicts.
+
+Schemas are versioned in the topic name (``.v1``). Within a version, changes must stay
+backward compatible: new fields need defaults (ADR 0005).
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from qcore.data import Bar, BarInterval, Quote, Side, Trade, Venue
+
+TRADE_SCHEMA: dict[str, Any] = {
+    "type": "record",
+    "name": "Trade",
+    "namespace": "quantlab.md.v1",
+    "fields": [
+        {"name": "venue", "type": "string"},
+        {"name": "symbol", "type": "string"},
+        {"name": "trade_id", "type": "long"},
+        {"name": "price", "type": "double"},
+        {"name": "quantity", "type": "double"},
+        {"name": "side", "type": "string"},
+        {"name": "exchange_ts_ns", "type": "long"},
+        {"name": "ingest_ts_ns", "type": "long"},
+    ],
+}
+
+QUOTE_SCHEMA: dict[str, Any] = {
+    "type": "record",
+    "name": "Quote",
+    "namespace": "quantlab.md.v1",
+    "fields": [
+        {"name": "venue", "type": "string"},
+        {"name": "symbol", "type": "string"},
+        {"name": "update_id", "type": "long"},
+        {"name": "bid_price", "type": "double"},
+        {"name": "bid_size", "type": "double"},
+        {"name": "ask_price", "type": "double"},
+        {"name": "ask_size", "type": "double"},
+        {"name": "exchange_ts_ns", "type": ["null", "long"], "default": None},
+        {"name": "ingest_ts_ns", "type": "long"},
+    ],
+}
+
+BAR_SCHEMA: dict[str, Any] = {
+    "type": "record",
+    "name": "Bar",
+    "namespace": "quantlab.md.v1",
+    "fields": [
+        {"name": "venue", "type": "string"},
+        {"name": "symbol", "type": "string"},
+        {"name": "interval_ns", "type": "long"},
+        {"name": "start_ns", "type": "long"},
+        {"name": "open", "type": "double"},
+        {"name": "high", "type": "double"},
+        {"name": "low", "type": "double"},
+        {"name": "close", "type": "double"},
+        {"name": "volume", "type": "double"},
+        {"name": "quote_volume", "type": "double"},
+        {"name": "trade_count", "type": "long"},
+    ],
+}
+
+
+def trade_to_dict(t: Trade, _ctx: object = None) -> dict[str, Any]:
+    return {
+        "venue": t.venue.value,
+        "symbol": t.symbol,
+        "trade_id": t.trade_id,
+        "price": t.price,
+        "quantity": t.quantity,
+        "side": t.side.value,
+        "exchange_ts_ns": t.exchange_ts_ns,
+        "ingest_ts_ns": t.ingest_ts_ns,
+    }
+
+
+def trade_from_dict(d: dict[str, Any], _ctx: object = None) -> Trade:
+    return Trade(
+        venue=Venue(d["venue"]),
+        symbol=d["symbol"],
+        trade_id=d["trade_id"],
+        price=d["price"],
+        quantity=d["quantity"],
+        side=Side(d["side"]),
+        exchange_ts_ns=d["exchange_ts_ns"],
+        ingest_ts_ns=d["ingest_ts_ns"],
+    )
+
+
+def quote_to_dict(q: Quote, _ctx: object = None) -> dict[str, Any]:
+    return {
+        "venue": q.venue.value,
+        "symbol": q.symbol,
+        "update_id": q.update_id,
+        "bid_price": q.bid_price,
+        "bid_size": q.bid_size,
+        "ask_price": q.ask_price,
+        "ask_size": q.ask_size,
+        "exchange_ts_ns": q.exchange_ts_ns,
+        "ingest_ts_ns": q.ingest_ts_ns,
+    }
+
+
+def quote_from_dict(d: dict[str, Any], _ctx: object = None) -> Quote:
+    return Quote(
+        venue=Venue(d["venue"]),
+        symbol=d["symbol"],
+        update_id=d["update_id"],
+        bid_price=d["bid_price"],
+        bid_size=d["bid_size"],
+        ask_price=d["ask_price"],
+        ask_size=d["ask_size"],
+        exchange_ts_ns=d["exchange_ts_ns"],
+        ingest_ts_ns=d["ingest_ts_ns"],
+    )
+
+
+def bar_to_dict(b: Bar, _ctx: object = None) -> dict[str, Any]:
+    return {
+        "venue": b.venue.value,
+        "symbol": b.symbol,
+        "interval_ns": int(b.interval),
+        "start_ns": b.start_ns,
+        "open": b.open,
+        "high": b.high,
+        "low": b.low,
+        "close": b.close,
+        "volume": b.volume,
+        "quote_volume": b.quote_volume,
+        "trade_count": b.trade_count,
+    }
+
+
+def bar_from_dict(d: dict[str, Any], _ctx: object = None) -> Bar:
+    return Bar(
+        venue=Venue(d["venue"]),
+        symbol=d["symbol"],
+        interval=BarInterval(d["interval_ns"]),
+        start_ns=d["start_ns"],
+        open=d["open"],
+        high=d["high"],
+        low=d["low"],
+        close=d["close"],
+        volume=d["volume"],
+        quote_volume=d["quote_volume"],
+        trade_count=d["trade_count"],
+    )
