@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
+
+# Node
+web/node_modules/
+web/.next/
+web/out/
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Data: raw and derived data stay out of git (see data/SOURCES.md)
+data/raw/
+data/parquet/
+data/kdb/
+*.parquet
+!data/samples/**/*.parquet
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/
+web/tsconfig.tsbuildinfo
