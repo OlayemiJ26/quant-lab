@@ -50,5 +50,6 @@ def test_rdb_insert_upsert_eod_and_hdb_reload() -> None:
 
     with kx.SyncQConnection(HOST, int(os.environ.get("KDB_HDB_PORT_TEST", "5012"))) as h:
         assert h("count select from trade where date=2025.12.21").py() == 3
-        assert h("exec sum volume from bar1m where date=2025.12.21").py() == 3.0
+        # exec with an aggregate is not implemented on date-partitioned tables: use select
+        assert h("(select v:sum volume from bar1m where date=2025.12.21)`v").py() == [3.0]
     rdb.close()
