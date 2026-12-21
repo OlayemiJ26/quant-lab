@@ -1,4 +1,4 @@
-from qlab_runtime import run_stub_service
+from qlab_services.archiver.service import main
 
 if __name__ == "__main__":
-    run_stub_service("archiver", built_in="milestone 4")
+    main()

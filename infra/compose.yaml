@@ -86,6 +86,10 @@ services:
       context: ..
       dockerfile: services/Dockerfile
       args: { SERVICE: kdb_handler }
+    environment:
+      KDB_HOST: kdb-rdb
+      KDB_PORT: "5010"
+      PYKX_UNLICENSED: "true"
 
   archiver:
     <<: *python-service
@@ -124,15 +128,34 @@ services:
       api: { condition: service_healthy }
     restart: unless-stopped
 
-  kdb:
+  kdb-rdb:
     profiles: ["kdb"]
+    image: quant-lab-kdb
     build:
       context: ./kdb
       secrets: [kdb_license]
+    command: ["bash", "-lc", "q rdb.q -p 5010"]
+    environment:
+      QLAB_HDB: /data/hdb
+      QLAB_HDB_PORT: "5012"
     ports:
       - "5010:5010"
     volumes:
       - kdb-data:/data
+    restart: unless-stopped
+
+  kdb-hdb:
+    profiles: ["kdb"]
+    image: quant-lab-kdb
+    command: ["bash", "-lc", "q hdb.q -p 5012"]
+    environment:
+      QLAB_HDB: /data/hdb
+    ports:
+      - "5012:5012"
+    volumes:
+      - kdb-data:/data
+    depends_on:
+      - kdb-rdb
     restart: unless-stopped
 
 secrets:

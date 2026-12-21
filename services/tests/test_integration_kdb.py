@@ -1,0 +1,55 @@
+"""Against a real KDB-X RDB and HDB (infra/kdb/q): insert, upsert, end of day, reload.
+
+Runs only when KDB_HOST_TEST is set; CI starts both q processes when the repository has the
+KDB_LICENSE_B64 secret.
+"""
+
+import os
+
+os.environ.setdefault("PYKX_UNLICENSED", "true")
+
+import pykx as kx
+import pytest
+
+from qcore.data import Bar, BarInterval, Quote, Side, Trade, Venue
+from qlab_services.kdb_handler.columns import columns_for
+from qlab_services.kdb_handler.service import KdbConnection
+
+HOST = os.environ.get("KDB_HOST_TEST")
+pytestmark = pytest.mark.skipif(not HOST, reason="needs a KDB-X RDB (KDB_HOST_TEST)")
+
+S = 10**9
+T0 = 1_766_313_000 * S  # 2025-12-21 10:30:00 UTC: a past day, so end of day can save it
+
+
+def test_rdb_insert_upsert_eod_and_hdb_reload() -> None:
+    assert HOST
+    rdb = KdbConnection(HOST, int(os.environ.get("KDB_PORT_TEST", "5010")))
+    trades = [
+        Trade(Venue.BINANCE, "BTCUSDT", i, 100.0 + i, 1.0, Side.BUY, T0 + i * S, T0 + i * S)
+        for i in range(3)
+    ]
+    quotes = [Quote(Venue.BINANCE, "BTCUSDT", 1, 99.0, 1.0, 100.0, 2.0, None, T0)]
+    bar = Bar(
+        Venue.BINANCE, "BTCUSDT", BarInterval.M1, T0, 100.0, 102.0, 100.0, 102.0, 3.0, 303.0, 3
+    )
+    rdb.send("trade", columns_for("trade", trades))
+    rdb.send("trade", columns_for("trade", trades[:1]))  # a redelivered row
+    rdb.send("quote", columns_for("quote", quotes))
+    rdb.send("bar1m", columns_for("bar1m", [bar]))
+    rdb.send("bar1m", columns_for("bar1m", [bar]))  # the same bar again: upsert keeps one
+
+    with kx.SyncQConnection(HOST, int(os.environ.get("KDB_PORT_TEST", "5010"))) as q:
+        assert q("count trade").py() == 4
+        assert q("count bar1m").py() == 1
+        assert q("exec first price from trade where tradeId=2").py() == 102.0
+        assert q("null exec first exchTime from quote").py() is True
+        saved = q(".qlab.eod 2025.12.21").py()
+        assert saved == {"trade": 3, "quote": 1, "bar1s": 0, "bar1m": 1}  # repeat dropped
+        assert q("count trade").py() == 0  # the day left memory
+
+    with kx.SyncQConnection(HOST, int(os.environ.get("KDB_HDB_PORT_TEST", "5012"))) as h:
+        assert h("count select from trade where date=2025.12.21").py() == 3
+        # exec with an aggregate is not implemented on date-partitioned tables: use select
+        assert h("(select v:sum volume from bar1m where date=2025.12.21)`v").py() == [3.0]
+    rdb.close()

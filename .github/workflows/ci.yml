@@ -44,11 +44,61 @@ jobs:
             docker exec redpanda rpk cluster health | grep -qE 'Healthy:.+true' && exit 0; sleep 2
           done
           docker logs redpanda; exit 1
-      - name: Trades in, bars out, through Redpanda and the schema registry
+      - name: Start SeaweedFS (S3)
+        run: |
+          docker run -d --name s3 -p 8333:8333 chrislusf/seaweedfs:latest server -s3 -ip.bind=0.0.0.0
+          for i in $(seq 1 60); do curl -s -o /dev/null localhost:8333 && exit 0; sleep 2; done
+          docker logs s3; exit 1
+      - name: Trades in, bars out, through Redpanda and the schema registry; Parquet to S3
         env:
           KAFKA_BOOTSTRAP_TEST: localhost:19092
           SCHEMA_REGISTRY_TEST: http://localhost:18081
-        run: uv run pytest services/tests/test_integration_redpanda.py -v
+          S3_ENDPOINT_TEST: http://localhost:8333
+        run: >-
+          uv run pytest -v services/tests/test_integration_redpanda.py
+          services/tests/test_integration_s3.py
+
+  kdb:
+    runs-on: ubuntu-latest
+    needs: [python]
+    env:
+      KDB_LICENSE_B64: ${{ secrets.KDB_LICENSE_B64 }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check for the KDB-X licence secret
+        id: lic
+        run: |
+          if [ -n "$KDB_LICENSE_B64" ]; then echo "present=true" >> "$GITHUB_OUTPUT";
+          else echo "::notice::KDB_LICENSE_B64 secret not set; kdb integration test skipped"; fi
+      - uses: astral-sh/setup-uv@v7
+        if: steps.lic.outputs.present == 'true'
+        with:
+          python-version: "3.12"
+      - name: Install KDB-X Community Edition
+        if: steps.lic.outputs.present == 'true'
+        run: |
+          curl -sSLO --fail-with-body \
+            https://portal.dl.kx.com/assets/raw/kdb-x/install_kdb/~latest~/install_kdb.sh
+          TERM=dumb timeout 600 bash install_kdb.sh --b64lic "$KDB_LICENSE_B64" --non-interactive < /dev/null
+          Q=$(find "$HOME" -type f -name q -perm -u+x | head -1)
+          echo "q binary: $Q"; test -n "$Q"
+          echo "Q=$Q" >> "$GITHUB_ENV"
+      - name: Start the RDB and HDB
+        if: steps.lic.outputs.present == 'true'
+        working-directory: infra/kdb/q
+        run: |
+          export QLAB_HDB=/tmp/hdb QLAB_HDB_PORT=5012
+          nohup "$Q" hdb.q -p 5012 > /tmp/hdb.log 2>&1 &
+          nohup "$Q" rdb.q -p 5010 > /tmp/rdb.log 2>&1 &
+          for i in $(seq 1 30); do grep -q "rdb ready" /tmp/rdb.log && grep -q "hdb ready" /tmp/hdb.log && exit 0; sleep 1; done
+          cat /tmp/rdb.log /tmp/hdb.log; exit 1
+      - name: Insert, upsert, end of day, HDB reload
+        if: steps.lic.outputs.present == 'true'
+        env:
+          KDB_HOST_TEST: localhost
+        run: |
+          uv sync --all-packages --frozen
+          uv run pytest -v services/tests/test_integration_kdb.py || { cat /tmp/rdb.log /tmp/hdb.log; exit 1; }
 
   web:
     runs-on: ubuntu-latest

@@ -1,4 +1,4 @@
-from qlab_runtime import run_stub_service
+from qlab_services.kdb_handler.service import main
 
 if __name__ == "__main__":
-    run_stub_service("kdb-handler", built_in="milestone 4")
+    main()
