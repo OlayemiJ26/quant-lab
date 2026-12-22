@@ -1,0 +1,91 @@
+"""The API's kdb reader against a real RDB and HDB: the same answers before and after a day
+moves from memory to disk. Runs after test_integration_kdb.py, only with KDB_HOST_TEST."""
+
+import os
+
+os.environ.setdefault("PYKX_UNLICENSED", "true")
+
+from datetime import date
+
+import pykx as kx
+import pytest
+
+from qcore.data import Bar, BarInterval, DailyObservation, Side, Trade, Venue
+from qlab_services.api.store import KdbStore
+from qlab_services.kdb_handler.columns import columns_for
+from qlab_services.kdb_handler.service import KdbConnection
+
+HOST = os.environ.get("KDB_HOST_TEST")
+pytestmark = pytest.mark.skipif(not HOST, reason="needs a KDB-X RDB (KDB_HOST_TEST)")
+
+S = 10**9
+MIN, HOUR = 60 * S, 3600 * S
+T1 = 1_766_221_200 * S  # 2025-12-20 09:00 UTC
+
+
+def bar(sym: str, start: int, close: float) -> Bar:
+    return Bar(
+        Venue.BINANCE,
+        sym,
+        BarInterval.M1,
+        start,
+        close,
+        close + 1,
+        close - 1,
+        close,
+        2.0,
+        2.0 * close,
+        4,
+    )
+
+
+def test_kdb_store_reads_rdb_then_hdb() -> None:
+    assert HOST
+    rdb_port = int(os.environ.get("KDB_PORT_TEST", "5010"))
+    feed = KdbConnection(HOST, rdb_port)
+    bars = [
+        bar("BTCUSDT", T1, 10.0),
+        bar("BTCUSDT", T1 + 59 * MIN, 11.0),
+        bar("BTCUSDT", T1 + 60 * MIN, 12.0),
+        bar("ETHUSDT", T1, 5.0),
+    ]
+    feed.send("bar1m", columns_for("bar1m", bars))
+    obs = [
+        DailyObservation("SONIA", date(2025, 12, 19), 3.97, "boe", T1),
+        DailyObservation("SONIA", date(2025, 12, 19), 3.96, "boe", T1 + HOUR),
+    ]
+    feed.send("daily", columns_for("daily", obs))
+    feed.send(
+        "trade",
+        columns_for("trade", [Trade(Venue.BINANCE, "BTCUSDT", 99, 10.0, 1.0, Side.BUY, T1, T1)]),
+    )
+
+    store = KdbStore((HOST, rdb_port), (HOST, int(os.environ.get("KDB_HDB_PORT_TEST", "5012"))))
+
+    def check() -> None:
+        got = store.bars(Venue.BINANCE, ["BTCUSDT"], BarInterval.M1, T1, T1 + 2 * HOUR)
+        assert [(b.start_ns, b.close, b.high, b.trade_count) for b in got] == [
+            (T1, 10.0, 11.0, 4),
+            (T1 + 59 * MIN, 11.0, 12.0, 4),
+            (T1 + 60 * MIN, 12.0, 13.0, 4),
+        ]
+        assert store.bars(Venue.BINANCE, ["BTCUSDT"], BarInterval.M1, T1, T1 + MIN)[0] == bars[0]
+        assert store.hourly_closes(Venue.BINANCE, ["BTCUSDT", "ETHUSDT"], T1, T1 + 2 * HOUR) == {
+            "BTCUSDT": [(T1 + HOUR, 11.0), (T1 + 2 * HOUR, 12.0)],
+            "ETHUSDT": [(T1 + HOUR, 5.0)],
+        }
+        every = store.daily(["SONIA"], date(2025, 12, 1), date(2025, 12, 31), None)
+        assert every == obs
+        assert store.daily(["SONIA"], date(2025, 12, 1), date(2025, 12, 31), T1) == obs[:1]
+
+    check()  # all in the RDB
+    stats = store.stats()
+    assert stats["latency"]["count"] >= 1 and stats["latency"]["p95"] > 0
+    assert stats["memCap"] == 16 * 1024**3
+
+    with kx.SyncQConnection(HOST, rdb_port) as q:
+        saved = q(".qlab.eod 2025.12.20").py()
+        assert saved["bar1m"] == 4 and saved["daily"] == 2
+        assert q("count bar1m").py() == 0
+    check()  # now all in the HDB
+    store.close()

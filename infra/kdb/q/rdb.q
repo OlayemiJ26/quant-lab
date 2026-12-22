@@ -15,6 +15,7 @@
   d:@[d;.qlab.timeCols inter key d;"p"$];
   if[`obsDate in key d; d[`obsDate]:"d"$d`obsDate];    / days since 2000-01-01
   $[t in .qlab.keyed; t upsert .qlab.keys[t] xkey flip d; t insert flip d];
+  if[t=`trade; .qlab.lat:neg[.qlab.latN] sublist .qlab.lat,"j"$.z.p-d`time];
   .qlab.rows[t]+:count first d;
   count first d}
 
@@ -33,9 +34,16 @@
 .qlab.eod:{[d]
   saved:.qlab.tables!.qlab.saveTable[d] each .qlab.tables;
   -1 "eod ",string[d],": saved ",.Q.s1 saved;
-  @[{h:hopen x; h(system;"l ."); hclose h}; .qlab.hdbPort; {-1 "hdb reload failed: ",x}];
+  @[{h:hopen x; h(`.qlab.reload;::); hclose h}; .qlab.hdbPort; {-1 "hdb reload failed: ",x}];
   .qlab.today:.z.d;
   saved}
+
+/ Exchange time to arrival in kdb for the last 10,000 trades, in ns, for the p95 target.
+/ Arrival is when .qlab.upd runs, so it includes Kafka and the handler's batching.
+.qlab.latN:10000;
+.qlab.lat:`long$();
+.qlab.latency:{n:count l:asc .qlab.lat; q:{[l;n;p] $[n; l (n-1)&floor p*n; 0N]}[l;n];
+  `count`p50`p95`p99`max!(n; q 0.5; q 0.95; q 0.99; $[n; last l; 0N])}
 
 / For the Data and ops page: rows held, memory used, and the 16 GB community cap.
 .qlab.stats:{`today`rows`memUsed`memHeap`memCap!(.qlab.today; count each value each .qlab.tables;

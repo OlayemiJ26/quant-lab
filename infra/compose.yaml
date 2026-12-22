@@ -116,6 +116,19 @@ services:
       args: { SERVICE: api }
     ports:
       - "8000:8000"
+    environment:
+      KDB_HOST: kdb-rdb
+      KDB_PORT: "5010"
+      KDB_HDB_HOST: kdb-hdb
+      KDB_HDB_PORT: "5012"
+      PYKX_UNLICENSED: "true"
+      QLAB_HEALTH_URLS: >-
+        ingest=http://ingest:8000/health,bar-builder=http://bar-builder:8000/health,
+        kdb-handler=http://kdb-handler:8000/health,archiver=http://archiver:8000/health,
+        loaders=http://loaders:8000/health
+    depends_on:
+      redpanda: { condition: service_healthy }
+      s3: { condition: service_healthy }
 
   web:
     build:

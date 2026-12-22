@@ -52,3 +52,13 @@ See `docs/adr/`. 0001 monorepo and stack; 0002 Redpanda; 0003 KDB-X only in Phas
 - Scale test: 169,048,376 November 2025 trades loaded to Parquet at about 893k rows/s on a 4-CPU
   GitHub runner; a full-month VWAP query took 1.51 s. Details: results/phase-1/m5-data-checks.md.
 - Next: milestone 6, the API.
+
+## Milestone 6: API (22 Dec 2026)
+
+- `GET /v1/snapshot` serves Markets overview live or replayed; replays at least 10 minutes old
+  are repeatable (tested) and cached.
+- History endpoints for bars (kdb), daily series (every print or as known) and hourly bars from
+  the Parquet archive; `/v1/ops` for the Data and ops page.
+- Overview maths in `qcore.markets`: price changes, 1-hour z-score, daily changes, alerts.
+- kdb now measures exchange-to-arrival latency; the HDB fills missing tables on reload.
+- Next: milestone 7, the dashboard shell.
