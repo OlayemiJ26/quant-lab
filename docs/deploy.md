@@ -28,7 +28,10 @@ Root login and passwords are switched off once the `quant` user has a key.
 Secrets go in `.env` on the server only. All ports listen on 127.0.0.1
 (`infra/compose.server.yaml`); the screens are reached through an SSH tunnel until the web step:
 ```
-docker compose -f infra/compose.yaml -f infra/compose.server.yaml --profile kdb up -d --build
+scp ~/quant-lab/.env quant@<server-ip>:~/quant-lab/.env   # from your own computer
+infra/server/stack.sh check    # lists which keys are set, never their values
+infra/server/stack.sh up       # build and start everything (first time: about 10 minutes)
+infra/server/stack.sh ps       # status of every service
 ssh -L 3000:localhost:3000 quant@<server-ip>    # then open http://localhost:3000
 ```
 
