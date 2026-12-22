@@ -172,3 +172,20 @@ def test_store_down_is_503() -> None:
     c = TestClient(create_app(ApiDeps(store=Down(), overview=CFG, clock_ns=lambda: NOW)))
     resp = c.get("/v1/snapshot")
     assert resp.status_code == 503 and "connection refused" in resp.json()["detail"]
+
+
+def test_changes_work_when_as_of_is_not_on_a_whole_minute() -> None:
+    # Bars every minute for 25 hours; as-of 32.5 s past a minute, as in live mode.
+    bars = [bar("BTCUSDT", T - i * MIN, 100.0 + i) for i in range(1, 25 * 60)]
+    c = TestClient(
+        create_app(
+            ApiDeps(store=MemoryStore(bars), overview=CFG, clock_ns=lambda: T + 32_500_000_000)
+        )
+    )
+    btc = c.get("/v1/snapshot").json()["crypto"][0]
+    assert btc["last"] == 101.0  # the bar that started at T - 1 min
+    # 24h before as-of, the latest closed bar started at T - 24h - 1 min: close 100 + 1441.
+    assert btc["change_24h"] == pytest.approx(101.0 / 1541.0 - 1)
+    assert btc["change_1h"] == pytest.approx(101.0 / 161.0 - 1)
+    # Volume still counts only bars that started within the last 24 hours.
+    assert btc["volume_24h"] == pytest.approx(sum(100.0 + i for i in range(1, 1440)))

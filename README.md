@@ -46,6 +46,12 @@ uv run mypy
 uv run pytest
 ```
 
+## Dashboard
+
+`docker compose -f infra/compose.yaml --profile kdb up --build`, then open http://localhost:3000.
+To work on the screens without the stack: `uv run python tools/dev_api.py`, then in `web/`
+run `API_URL=http://localhost:8000 npm run dev`. That API serves synthetic data and the pages say so.
+
 ## API
 
 Once the stack is up, interactive docs are at http://localhost:8000/docs.
