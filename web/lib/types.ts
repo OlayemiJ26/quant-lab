@@ -65,3 +65,18 @@ export interface Ops {
   };
   storage: { error?: string; bytes?: number; files?: number; by_dataset?: Record<string, number> };
 }
+
+export interface LiveQuote {
+  symbol: string;
+  bid: number;
+  ask: number;
+  mid: number;
+  spread_bps: number;
+  received_ns: number;
+  age_ms: number;
+}
+
+export interface LiveQuotes {
+  as_of_ns: number;
+  quotes: LiveQuote[];
+}

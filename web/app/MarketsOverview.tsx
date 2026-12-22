@@ -4,8 +4,9 @@ import Link from "next/link";
 
 import { crossRate } from "@/lib/cross";
 import { bp, compact, fxRate, pct, pctFromFraction, price, rate, shortDate, tone, zscore } from "@/lib/format";
-import type { Alert, Snapshot } from "@/lib/types";
+import type { Alert, LiveQuotes, Snapshot } from "@/lib/types";
 import { useAsOf } from "./components/asOf";
+import { LivePrice } from "./components/LivePrice";
 import { Notice, Panel } from "./components/Panel";
 import { TopBar } from "./components/TopBar";
 import { useApi } from "./components/useApi";
@@ -19,11 +20,17 @@ const ALERT_TITLE: Record<Alert["kind"], string> = {
 };
 
 const ticker = (symbol: string) => symbol.replace(/USDT$/, "");
+const LIVE_POLL_MS = 1500;
+const STALE_MS = 10_000;
 
 export function MarketsOverview() {
   const { mode, asOf, query } = useAsOf();
   const snap = useApi<Snapshot>(`v1/snapshot${query}`, mode === "live" ? 5000 : undefined);
   const s = snap.data;
+  // Live mid-prices: live mode only. A replay shows closed-bar prices alone.
+  const live = useApi<LiveQuotes>(mode === "live" ? "v1/live/quotes" : null, LIVE_POLL_MS);
+  const liveBySymbol = new Map((live.data?.quotes ?? []).map((q) => [q.symbol, q]));
+  const showLive = mode === "live";
 
   const eurusd = s?.fx.find((r) => r.series_id === "EURUSD.ECB");
   const eurgbp = s?.fx.find((r) => r.series_id === "EURGBP.ECB");
@@ -53,19 +60,32 @@ export function MarketsOverview() {
             <table className="t">
               <thead>
                 <tr>
-                  <th scope="col" style={{ width: "16%" }}>Pair</th>
-                  <th scope="col" className="r" style={{ width: "18%" }}>Last</th>
+                  <th scope="col" style={{ width: "12%" }}>Pair</th>
+                  {showLive && (
+                    <th scope="col" className="r" style={{ width: "16%" }}
+                        title="Mid of Binance's best bid and offer, refreshed every 1.5 seconds">Live</th>
+                  )}
+                  <th scope="col" className="r" style={{ width: "16%" }}
+                      title="Close of the latest completed 1-minute bar">Last (1m)</th>
                   <th scope="col" className="r" style={{ width: "14%" }}>1h</th>
                   <th scope="col" className="r" style={{ width: "14%" }}>24h</th>
                   <th scope="col" className="r" style={{ width: "14%" }}
                       title="Latest 1-hour log return over the RMS of hourly returns in the previous 30 days">1h z</th>
-                  <th scope="col" className="r" style={{ width: "24%" }}>24h volume (USDT)</th>
+                  <th scope="col" className="r" style={{ width: "18%" }}>24h vol (USDT)</th>
                 </tr>
               </thead>
               <tbody>
                 {(s?.crypto ?? []).map((r) => (
                   <tr key={r.symbol}>
                     <th scope="row" className="strong">{ticker(r.symbol)}</th>
+                    {showLive && (
+                      <td className="n">
+                        {(() => {
+                          const q = liveBySymbol.get(r.symbol);
+                          return <LivePrice value={q ? q.mid : null} stale={!q || q.age_ms > STALE_MS} />;
+                        })()}
+                      </td>
+                    )}
                     <td className="n">{price(r.last)}</td>
                     <td className={`n ${tone(r.change_1h)}`}>{pctFromFraction(r.change_1h)}</td>
                     <td className={`n ${tone(r.change_24h)}`}>{pctFromFraction(r.change_24h)}</td>

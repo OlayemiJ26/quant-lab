@@ -15,7 +15,7 @@ from collections.abc import Iterable, Sequence
 from datetime import date, timedelta
 from typing import Any, Protocol
 
-from qcore.data import Bar, BarInterval, DailyObservation, Venue
+from qcore.data import Bar, BarInterval, DailyObservation, Quote, Venue
 from qlab_services.kdb_handler.columns import Q_EPOCH_OFFSET_NS, Q_NULL
 
 HOUR_NS = 3600 * 10**9
@@ -46,6 +46,10 @@ class MarketStore(Protocol):
         ``known_at_ns`` when given."""
         ...
 
+    def latest_quotes(self, venue: Venue, symbols: Sequence[str]) -> list[Quote]:
+        """The most recent quote received for each symbol: live mode only, never replayed."""
+        ...
+
 
 def hourly_from_bars(bars: Iterable[Bar]) -> dict[str, list[tuple[int, float]]]:
     """The same aggregation the kdb query does, for stores without one."""
@@ -62,10 +66,21 @@ def hourly_from_bars(bars: Iterable[Bar]) -> dict[str, list[tuple[int, float]]]:
 
 
 class MemoryStore:
-    def __init__(self, bars: Iterable[Bar] = (), daily: Iterable[DailyObservation] = ()):
+    def __init__(
+        self,
+        bars: Iterable[Bar] = (),
+        daily: Iterable[DailyObservation] = (),
+        quotes: Iterable[Quote] = (),
+    ):
         # Keyed like the kdb tables, so a repeated record replaces itself.
         self._bars = {(b.venue, b.symbol, b.interval, b.start_ns): b for b in bars}
         self._daily = {(d.series_id, d.obs_date, d.published_ts_ns): d for d in daily}
+        self._quotes: dict[tuple[Venue, str], Quote] = {}
+        for q in quotes:  # the last one received wins, as in the RDB's latestQuote
+            self._quotes[(q.venue, q.symbol)] = q
+
+    def latest_quotes(self, venue: Venue, symbols: Sequence[str]) -> list[Quote]:
+        return [self._quotes[(venue, s)] for s in symbols if (venue, s) in self._quotes]
 
     def bars(
         self,
@@ -131,6 +146,11 @@ _Q_DAILY = """{[hdb;s;d0;d1;p]
      r:select from r where published<="p"$p;
      if[count s; r:select from r where series in s];
      select series, obsDate:"j"$obsDate, published:"j"$published, val, source from r]]}"""
+
+_Q_LATEST = """{[v;s]
+  $[not `latestQuote in tables[]; ();
+    select sym, time:"j"$time, exchTime:"j"$exchTime, updateId, bid, bidSize, ask, askSize
+      from 0!latestQuote where venue=v, sym in s]}"""
 
 FAR_FUTURE_NS = 4_000_000_000 * 10**9  # year 2096: "no as-of limit"
 
@@ -263,6 +283,27 @@ class KdbStore:
             )
             seen[(obs.series_id, obs.obs_date, obs.published_ts_ns)] = obs
         return [seen[k] for k in sorted(seen)]
+
+    def latest_quotes(self, venue: Venue, symbols: Sequence[str]) -> list[Quote]:
+        import pykx as kx
+
+        rows = _rows(
+            self._call("rdb", _Q_LATEST, kx.SymbolAtom(venue.value), kx.SymbolVector(list(symbols)))
+        )
+        return [
+            Quote(
+                venue,
+                str(r["sym"]),
+                r["updateId"],
+                r["bid"],
+                r["bidSize"],
+                r["ask"],
+                r["askSize"],
+                None if r["exchTime"] == Q_NULL else _ns(r["exchTime"]),
+                _ns(r["time"]),
+            )
+            for r in rows
+        ]
 
     def stats(self) -> dict[str, Any]:
         raw = self._call("rdb", "{(.qlab.stats[]),enlist[`latency]!enlist .qlab.latency[]}[]").py()

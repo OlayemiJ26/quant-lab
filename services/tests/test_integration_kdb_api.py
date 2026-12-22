@@ -10,7 +10,7 @@ from datetime import date
 import pykx as kx
 import pytest
 
-from qcore.data import Bar, BarInterval, DailyObservation, Side, Trade, Venue
+from qcore.data import Bar, BarInterval, DailyObservation, Quote, Side, Trade, Venue
 from qlab_services.api.store import KdbStore
 from qlab_services.kdb_handler.columns import columns_for
 from qlab_services.kdb_handler.service import KdbConnection
@@ -77,6 +77,16 @@ def test_kdb_store_reads_rdb_then_hdb() -> None:
         every = store.daily(["SONIA"], date(2025, 12, 1), date(2025, 12, 31), None)
         assert every == obs
         assert store.daily(["SONIA"], date(2025, 12, 1), date(2025, 12, 31), T1) == obs[:1]
+
+    quotes = [
+        Quote(Venue.BINANCE, "BTCUSDT", 1, 10.0, 1.0, 10.2, 1.0, None, T1),
+        Quote(Venue.BINANCE, "BTCUSDT", 2, 10.1, 1.0, 10.3, 1.0, T1, T1 + S),
+        Quote(Venue.BINANCE, "ETHUSDT", 5, 5.0, 1.0, 5.1, 1.0, T1, T1),
+    ]
+    feed.send("quote", columns_for("quote", quotes[:1]))
+    feed.send("quote", columns_for("quote", quotes[1:]))
+    latest = {q.symbol: q for q in store.latest_quotes(Venue.BINANCE, ["BTCUSDT", "ETHUSDT"])}
+    assert latest == {"BTCUSDT": quotes[1], "ETHUSDT": quotes[2]}
 
     check()  # all in the RDB
     stats = store.stats()

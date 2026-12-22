@@ -138,6 +138,28 @@ def create_app(deps: ApiDeps) -> FastAPI:
         replays.move_to_end(t)
         return replays[t]
 
+    @app.get("/v1/live/quotes")
+    def live_quotes() -> dict[str, Any]:
+        """Best bid and offer now, for the overview's Live column. Live only: quotes are not
+        part of a replay, whose prices come from closed bars."""
+        now = deps.clock_ns()
+        quotes = deps.store.latest_quotes(deps.overview.venue, deps.overview.pairs)
+        return {
+            "as_of_ns": now,
+            "quotes": [
+                {
+                    "symbol": q.symbol,
+                    "bid": q.bid_price,
+                    "ask": q.ask_price,
+                    "mid": q.mid,
+                    "spread_bps": q.spread_bps,
+                    "received_ns": q.ingest_ts_ns,
+                    "age_ms": max(0, (now - q.ingest_ts_ns) // 1_000_000),
+                }
+                for q in quotes
+            ],
+        }
+
     @app.get("/v1/history/bars")
     def history_bars(
         symbol: str,
