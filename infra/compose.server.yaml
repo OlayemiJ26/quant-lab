@@ -1,0 +1,21 @@
+# Server override: every published port listens on 127.0.0.1 only, so nothing in the stack is
+# reachable from the internet even if a firewall rule is wrong (Docker's ports bypass ufw).
+# Reach the screens through an SSH tunnel until the web step adds HTTPS:
+#   ssh -L 3000:localhost:3000 -L 8080:localhost:8080 quant@<server>
+#
+#   docker compose -f infra/compose.yaml -f infra/compose.server.yaml --profile kdb up -d --build
+services:
+  redpanda:
+    ports: !override ["127.0.0.1:19092:19092", "127.0.0.1:18081:18081"]
+  console:
+    ports: !override ["127.0.0.1:8080:8080"]
+  s3:
+    ports: !override ["127.0.0.1:8333:8333"]
+  api:
+    ports: !override ["127.0.0.1:8000:8000"]
+  web:
+    ports: !override ["127.0.0.1:3000:3000"]
+  kdb-rdb:
+    ports: !override ["127.0.0.1:5010:5010"]
+  kdb-hdb:
+    ports: !override ["127.0.0.1:5012:5012"]
