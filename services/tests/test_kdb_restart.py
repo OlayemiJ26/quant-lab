@@ -1,0 +1,30 @@
+"""After an RDB restart the handler reloads today from Kafka (ADR 0009)."""
+
+from datetime import UTC, datetime
+
+from qlab_services.kdb_handler.service import rdb_restarted, replay_from_midnight_s
+
+NOW = datetime(2026, 12, 22, 19, 40, 30, tzinfo=UTC)
+
+
+def test_empty_rdb_replays_from_midnight() -> None:
+    stats = {"rows": {"trade": 0, "quote": 0, "bar1s": 0, "bar1m": 0, "daily": 0}}
+    assert replay_from_midnight_s(stats, NOW) == 19 * 3600 + 40 * 60 + 30
+
+
+def test_rdb_with_rows_continues_from_committed_offsets() -> None:
+    stats = {"rows": {"trade": 0, "quote": 5, "bar1s": 0, "bar1m": 0, "daily": 0}}
+    assert replay_from_midnight_s(stats, NOW) is None
+
+
+def test_unknown_rdb_state_does_not_replay() -> None:
+    assert replay_from_midnight_s({}, NOW) is None
+    assert replay_from_midnight_s({"error": "connection refused"}, NOW) is None
+
+
+def test_restart_is_seen_by_a_new_start_time() -> None:
+    first = {"started": 100}
+    assert not rdb_restarted(first, {"started": 100})
+    assert rdb_restarted(first, {"started": 200})
+    assert not rdb_restarted(first, {"error": "connection refused"})  # down, not restarted
+    assert not rdb_restarted({}, {"started": 200})

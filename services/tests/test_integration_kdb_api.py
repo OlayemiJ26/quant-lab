@@ -90,6 +90,7 @@ def test_kdb_store_reads_rdb_then_hdb() -> None:
 
     check()  # all in the RDB
     stats = store.stats()
+    assert isinstance(stats["started"], int) and stats["started"] > 0
     assert stats["latency"]["count"] >= 1 and stats["latency"]["p95"] > 0
     assert stats["memCap"] == 16 * 1024**3
 

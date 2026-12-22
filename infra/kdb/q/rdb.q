@@ -7,6 +7,7 @@
 .qlab.hdbDir:hsym `$$[count h:getenv`QLAB_HDB; h; "/data/hdb"];
 .qlab.hdbPort:"J"$$[count p:getenv`QLAB_HDB_PORT; p; "5012"];
 .qlab.today:.z.d;                 / UTC date
+.qlab.started:.z.p;               / lets the feed handler notice a restart (ADR 0009)
 .qlab.rows:.qlab.tables!count each value each .qlab.tables;
 
 / Latest quote per symbol and venue, for the dashboard's live price. Kept in memory only:
@@ -52,8 +53,9 @@ latestQuote:`sym`venue xkey 0#quote;
   `count`p50`p95`p99`max!(n; q 0.5; q 0.95; q 0.99; $[n; last l; 0N])}
 
 / For the Data and ops page: rows held, memory used, and the 16 GB community cap.
-.qlab.stats:{`today`rows`memUsed`memHeap`memCap!(.qlab.today; count each value each .qlab.tables;
-  .Q.w[]`used; .Q.w[]`heap; 16*1024*1024*1024)}
+.qlab.stats:{`today`rows`memUsed`memHeap`memCap`started!(.qlab.today;
+  count each value each .qlab.tables; .Q.w[]`used; .Q.w[]`heap; 16*1024*1024*1024;
+  "j"$.qlab.started)}
 
 .z.ts:{if[.z.d>.qlab.today; .qlab.eod .qlab.today]};
 \t 1000
