@@ -1,0 +1,16 @@
+name: Capture source samples
+
+on:
+  workflow_dispatch:
+  push:
+    paths: ["tools/capture_samples.sh"]
+
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Print real samples from every source
+        env:
+          FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
+        run: tools/capture_samples.sh
