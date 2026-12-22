@@ -51,6 +51,8 @@ class ApiDeps:
     history: ParquetHistory | None = None
     ops: Callable[[], dict[str, Any]] | None = None
     clock_ns: Callable[[], int] = time.time_ns
+    # Set only by tools/dev_api.py: every snapshot then says its data is made up.
+    synthetic: bool = False
 
 
 def service_alerts(ops: dict[str, Any]) -> list[dict[str, Any]]:
@@ -117,6 +119,7 @@ def create_app(deps: ApiDeps) -> FastAPI:
         now = deps.clock_ns()
         if as_of is None:
             body = build_overview(deps.store, deps.overview, now, "live")
+            body["synthetic"] = deps.synthetic
             if deps.ops is not None:
                 body["alerts"] += service_alerts(deps.ops())
             return body
@@ -129,6 +132,7 @@ def create_app(deps: ApiDeps) -> FastAPI:
             )
         if t not in replays:
             replays[t] = build_overview(deps.store, deps.overview, t, "replay")
+            replays[t]["synthetic"] = deps.synthetic
             if len(replays) > REPLAY_CACHE:
                 replays.popitem(last=False)
         replays.move_to_end(t)

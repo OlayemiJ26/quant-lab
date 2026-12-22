@@ -9,7 +9,7 @@ import signal
 import threading
 import time
 import urllib.request
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from datetime import UTC, datetime, timedelta
 
 from qcore.data import DailyObservation
@@ -85,6 +85,14 @@ def prime(tracker: ChangeTracker, bootstrap: str, registry: str) -> int:
     return seen
 
 
+def rows_by_source(observations: Iterable[DailyObservation]) -> dict[str, int]:
+    """For the Data and ops loaders table."""
+    out: dict[str, int] = {}
+    for o in observations:
+        out[o.source] = out.get(o.source, 0) + 1
+    return out
+
+
 def main() -> None:
     configure_logging("loaders", os.environ.get("LOG_LEVEL", "INFO"))
     health = HealthState(service="loaders")
@@ -106,10 +114,15 @@ def main() -> None:
             producer.send(DAILY.name, obs)
         producer.flush()
         log.info("loaded %d rows, sent %d new or revised", len(observations), len(new))
+        run_ns = time.time_ns()
         health.set(
             "ok" if not errors else "degraded",
             sent=len(new),
             errors=errors,
+            last_run_ns=run_ns,
+            next_run_ns=run_ns + POLL_S * 1_000_000_000,
+            rows_by_source=rows_by_source(observations),
+            new_by_source=rows_by_source(new),
             first_prints=tracker.first_prints,
             revisions=tracker.revisions,
         )

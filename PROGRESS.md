@@ -6,7 +6,7 @@ Repo: `OlayemiJ26/quant-lab` (public). Last updated: 2026-12-21.
 
 | Phase | Scope | Est. part-time weeks | Spec | Build mode | Status |
 | --- | --- | --- | --- | --- | --- |
-| 1 | Data platform and dashboard shell | 5 | [signed off 2026-12-21](docs/specs/phase-1.md) | Hybrid | In progress: milestone 4 in review |
+| 1 | Data platform and dashboard shell | 5 | [signed off 2026-12-21](docs/specs/phase-1.md) | Hybrid | In progress: milestones 5-7 in review |
 | 2 | Rates and FX | 6 | Not started | Not chosen | Not started |
 | 3 | Equities and vol, Credit, Commodities | 8 | Not started | Not chosen | Not started |
 | 4 | Portfolio book and Research lab | 7 | Not started | Not chosen | Not started |
@@ -23,10 +23,10 @@ Hybrid build: **pair-built** = `qcore.data` (schemas, snapshot, calendars, day c
 | 1 | Repo skeleton, Compose stubs, CI, this file | Full | Done: PR #1, CI green (Python, web, images) |
 | 2 | `qcore.data`: schemas, snapshot, calendars, day counts | Pair | Done: PR #2 (Trade, Quote, Bar, DailyObservation, Snapshot, calendars, day counts; 91 tests) |
 | 3 | Streaming: ingest, Redpanda topics, bar builder | Hybrid | Done: PR #3. Live exchange feeds untested until milestone 8 |
-| 4 | Storage: kdb handler, end-of-day write-down, archiver; rebuild open bars on restart (ADR 0006) | Full | In review: PR #4 |
-| 5 | Bulk and daily loaders, scale test | Full | Next |
-| 6 | API: snapshot, history, health; live and replay | Full | Not started |
-| 7 | Dashboard shell: menu, top bar, two pages, placeholders | Full | Not started |
+| 4 | Storage: kdb handler, end-of-day write-down, archiver; rebuild open bars on restart (ADR 0006) | Full | Done: PR #4, CI green including real kdb |
+| 5 | Bulk and daily loaders, scale test | Full | In review: PR #5 (bars match Binance klines; 169m trades at ~893k rows/s) |
+| 6 | API: snapshot, history, health; live and replay | Full | In review: PR #6 (stacked on #5) |
+| 7 | Dashboard shell: menu, top bar, two pages, placeholders | Full | In review: PR #7 (stacked on #6) |
 | 8 | Deploy to Phase A server, recording, replay snapshot | Full | Not started |
 
 ## Open items
@@ -43,7 +43,7 @@ Hybrid build: **pair-built** = `qcore.data` (schemas, snapshot, calendars, day c
 
 ## Decisions
 
-See `docs/adr/`. 0001 monorepo and stack; 0002 Redpanda; 0003 KDB-X only in Phase 1; 0004 SeaweedFS for S3; 0005 Avro with schema registry; 0006 bar builder delivery and restarts; 0007 storage layout and delivery.
+See `docs/adr/`. 0001 monorepo and stack; 0002 Redpanda; 0003 KDB-X only in Phase 1; 0004 SeaweedFS for S3; 0005 Avro with schema registry; 0006 bar builder delivery and restarts; 0007 storage layout and delivery; 0008 API snapshot and history.
 
 ## Milestone 5: daily loaders, bulk archive, scale test (22 Dec 2026)
 
@@ -62,3 +62,16 @@ See `docs/adr/`. 0001 monorepo and stack; 0002 Redpanda; 0003 KDB-X only in Phas
 - Overview maths in `qcore.markets`: price changes, 1-hour z-score, daily changes, alerts.
 - kdb now measures exchange-to-arrival latency; the HDB fills missing tables on reload.
 - Next: milestone 7, the dashboard shell.
+
+## Milestone 7: dashboard shell (22 Dec 2026)
+
+- Left menu with all nine sections in the guide's order plus Data and ops; later sections open a
+  placeholder naming the phase that builds them.
+- Top bar: Live / Replay switch with a UTC time picker; the as-of lives in the URL, so every panel
+  and every page follows it.
+- Markets overview (crypto, rates, FX with a GBP/USD cross, alerts) and Data and ops (latency,
+  message rate, kdb memory, storage, feeds, consumer lag, loaders, services), polling every 5 s live.
+- The browser reaches the API only through the web server's /api/q/v1/... route.
+- `tools/dev_api.py` runs the API on synthetic data for UI work; screens show a synthetic banner.
+- Fixed: the 24h change was blank whenever as-of fell between whole minutes (found on screen).
+- Next: milestone 8, the server (options and costs first), the recording and the replay snapshot.

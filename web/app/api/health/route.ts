@@ -1,3 +1,5 @@
+export const dynamic = "force-dynamic";
+
 export function GET() {
-  return Response.json({ service: "web", status: "stub", details: { built_in: "milestone 7" } });
+  return Response.json({ service: "web", status: "ok", details: {} });
 }

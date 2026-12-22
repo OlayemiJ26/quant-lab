@@ -21,6 +21,7 @@ from qlab_services.api.store import MarketStore
 
 MINUTE_NS = 60 * 10**9
 DAILY_LOOKBACK_DAYS = 14
+REFERENCE_SLACK_NS = 15 * MINUTE_NS
 
 DEFAULT_PAIRS = [
     "BTCUSDT",
@@ -87,8 +88,10 @@ def build_overview(
 ) -> dict[str, Any]:
     # Bars known at as-of are those whose minute had ended: start <= as_of - 1 minute.
     known_end = as_of_ns - MINUTE_NS + 1
+    # Read a little more than 24 hours: the 24h reference is the last bar that closed at or
+    # before as-of minus 24h, which starts up to a minute (or a short feed gap) earlier.
     minute = store.bars(
-        cfg.venue, cfg.pairs, BarInterval.M1, as_of_ns - DAY_NS - MINUTE_NS, known_end
+        cfg.venue, cfg.pairs, BarInterval.M1, as_of_ns - DAY_NS - REFERENCE_SLACK_NS, known_end
     )
     hourly = store.hourly_closes(cfg.venue, cfg.pairs, as_of_ns - 31 * DAY_NS - HOUR_NS, known_end)
     by_sym: dict[str, list[Any]] = {s: [] for s in cfg.pairs}
