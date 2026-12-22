@@ -27,4 +27,11 @@ def test_restart_is_seen_by_a_new_start_time() -> None:
     assert not rdb_restarted(first, {"started": 100})
     assert rdb_restarted(first, {"started": 200})
     assert not rdb_restarted(first, {"error": "connection refused"})  # down, not restarted
-    assert not rdb_restarted({}, {"started": 200})
+
+
+def test_a_start_time_appearing_counts_as_a_restart() -> None:
+    # Seen on the first server deploy: the new handler met the old RDB, without the field.
+    old_rdb = {"rows": {"trade": 5}}
+    assert rdb_restarted(old_rdb, {"started": 200})
+    assert rdb_restarted({}, {"started": 200})  # RDB unreachable at start, then up
+    assert not rdb_restarted(old_rdb, {"rows": {"trade": 9}})

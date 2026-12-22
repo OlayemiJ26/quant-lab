@@ -74,9 +74,12 @@ def replay_from_midnight_s(stats: dict[str, Any], now: datetime) -> float | None
 
 
 def rdb_restarted(first: dict[str, Any], current: dict[str, Any]) -> bool:
-    """The RDB records when it started; a different value means it restarted under us."""
+    """The RDB records when it started; a different value means it restarted under us.
+
+    A start time appearing where there was none also counts: the handler may first have
+    talked to an older RDB without the field, or to none at all, during a deploy."""
     a, b = first.get("started"), current.get("started")
-    return a is not None and b is not None and a != b
+    return b is not None and a != b
 
 
 def wait_for_rdb(
