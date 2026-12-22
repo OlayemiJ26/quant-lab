@@ -6,11 +6,12 @@ Column names and order match infra/kdb/q/schema.q exactly; q's ``insert`` relies
 from __future__ import annotations
 
 from collections.abc import Sequence
+from datetime import date
 from typing import Any
 
 import numpy as np
 
-from qcore.data import Bar, Quote, Trade
+from qcore.data import Bar, DailyObservation, Quote, Trade
 from qlab_services.bus.topics import BARS_1M, BARS_1S, QUOTES, TRADES
 
 TOPIC_TABLE = {
@@ -23,7 +24,8 @@ TOPIC_TABLE = {
 # q timestamps count nanoseconds from 2000-01-01; ours count from 1970-01-01.
 Q_EPOCH_OFFSET_NS = 946_684_800_000_000_000
 Q_NULL = np.iinfo(np.int64).min  # q's null long; "p"$ turns it into the null timestamp 0Np
-TIME_COLUMNS = {"time", "ingestTime", "exchTime"}
+TIME_COLUMNS = {"time", "ingestTime", "exchTime", "published"}
+Q_EPOCH_DATE = date(2000, 1, 1)
 
 
 def _times(values: Sequence[int | None]) -> np.ndarray:
@@ -85,7 +87,17 @@ def bar_columns(rows: Sequence[Bar]) -> dict[str, Any]:
     }
 
 
-SYMBOL_COLUMNS = {"sym", "venue", "side"}
+def daily_columns(rows: Sequence[DailyObservation]) -> dict[str, Any]:
+    return {
+        "series": [r.series_id for r in rows],
+        "obsDate": np.array([(r.obs_date - Q_EPOCH_DATE).days for r in rows], dtype="int32"),
+        "published": _times([r.published_ts_ns for r in rows]),
+        "val": _f([r.value for r in rows]),
+        "source": [r.source for r in rows],
+    }
+
+
+SYMBOL_COLUMNS = {"sym", "venue", "side", "series", "source"}
 
 
 def columns_for(table: str, rows: Sequence[Any]) -> dict[str, Any]:
@@ -93,6 +105,8 @@ def columns_for(table: str, rows: Sequence[Any]) -> dict[str, Any]:
         return trade_columns(rows)
     if table == "quote":
         return quote_columns(rows)
+    if table == "daily":
+        return daily_columns(rows)
     return bar_columns(rows)
 
 

@@ -8,10 +8,12 @@ import os
 
 os.environ.setdefault("PYKX_UNLICENSED", "true")
 
+from datetime import date
+
 import pykx as kx
 import pytest
 
-from qcore.data import Bar, BarInterval, Quote, Side, Trade, Venue
+from qcore.data import Bar, BarInterval, DailyObservation, Quote, Side, Trade, Venue
 from qlab_services.kdb_handler.columns import columns_for
 from qlab_services.kdb_handler.service import KdbConnection
 
@@ -38,18 +40,24 @@ def test_rdb_insert_upsert_eod_and_hdb_reload() -> None:
     rdb.send("quote", columns_for("quote", quotes))
     rdb.send("bar1m", columns_for("bar1m", [bar]))
     rdb.send("bar1m", columns_for("bar1m", [bar]))  # the same bar again: upsert keeps one
+    first = DailyObservation("SOFR", date(2025, 12, 19), 3.66, "fred", T0)
+    revised = DailyObservation("SOFR", date(2025, 12, 19), 3.65, "fred", T0 + 3600 * S)
+    rdb.send("daily", columns_for("daily", [first, revised, first]))  # both prints kept, once
 
     with kx.SyncQConnection(HOST, int(os.environ.get("KDB_PORT_TEST", "5010"))) as q:
         assert q("count trade").py() == 4
         assert q("count bar1m").py() == 1
         assert q("exec first price from trade where tradeId=2").py() == 102.0
         assert q("null exec first exchTime from quote").py() is True
+        assert q("exec val from daily where series=`SOFR").py() == [3.66, 3.65]
+        assert q("exec first obsDate from daily").py() == date(2025, 12, 19)
         saved = q(".qlab.eod 2025.12.21").py()
-        assert saved == {"trade": 3, "quote": 1, "bar1s": 0, "bar1m": 1}  # repeat dropped
+        assert saved == {"trade": 3, "quote": 1, "bar1s": 0, "bar1m": 1, "daily": 2}
         assert q("count trade").py() == 0  # the day left memory
 
     with kx.SyncQConnection(HOST, int(os.environ.get("KDB_HDB_PORT_TEST", "5012"))) as h:
         assert h("count select from trade where date=2025.12.21").py() == 3
         # exec with an aggregate is not implemented on date-partitioned tables: use select
         assert h("(select v:sum volume from bar1m where date=2025.12.21)`v").py() == [3.0]
+        assert h("count select from daily where date=2025.12.21").py() == 2
     rdb.close()

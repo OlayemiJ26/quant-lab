@@ -1,7 +1,9 @@
+from datetime import date
+
 import pyarrow.parquet as pq
 from pyarrow import fs
 
-from qcore.data import Bar, BarInterval, Quote, Side, Trade, Venue
+from qcore.data import Bar, BarInterval, DailyObservation, Quote, Side, Trade, Venue
 from qlab_services.archiver.buffers import ArchiveBuffers
 from qlab_services.archiver.layout import file_name, partition_dir
 
@@ -83,3 +85,13 @@ def test_quotes_and_bars_have_their_own_datasets(tmp_path) -> None:
     bars = pq.read_table(next((tmp_path / "bars_1m").rglob("*.parquet")))
     assert quotes.column("exchange_time").to_pylist() == [None]
     assert bars.column("interval_s").to_pylist() == [60]
+
+
+def test_daily_series_are_filed_by_source_series_and_year(tmp_path) -> None:
+    b = make(tmp_path)
+    b.add("md.daily.v1", DailyObservation("SONIA", date(2025, 12, 1), 3.9702, "boe", T0), 0, 7)
+    b.flush_all()
+    (path,) = list((tmp_path / "daily").rglob("*.parquet"))
+    assert "daily/source=boe/series=SONIA/year=2025" in str(path)
+    table = pq.read_table(path)
+    assert table.column("obs_date").to_pylist() == [date(2025, 12, 1)]

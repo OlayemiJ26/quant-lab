@@ -1,0 +1,80 @@
+name: Data checks (real sources)
+
+# Runs against the live public sources, which the build sandbox cannot reach.
+# Results are printed and uploaded; measured figures are copied into results/phase-1/.
+on:
+  workflow_dispatch:
+    inputs:
+      pairs: { description: "Pairs for the scale test", default: "BTCUSDT" }
+      month: { description: "Month for the scale test (YYYY-MM)", default: "2025-11" }
+      day: { description: "Day for the bars-vs-klines check", default: "2025-12-01" }
+  push:
+    paths:
+      - "services/src/qlab_services/loaders/**"
+      - ".github/workflows/data-checks.yml"
+
+jobs:
+  bars-vs-klines:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with: { python-version: "3.12" }
+      - run: uv sync --all-packages --frozen
+      - name: Our 1-minute bars vs Binance's klines for one day
+        run: >-
+          uv run python -m qlab_services.loaders.kline_check
+          --pair BTCUSDT --day "${{ inputs.day || '2025-12-01' }}" --metrics kline-check.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: kline-check, path: kline-check.json, if-no-files-found: ignore }
+
+  scale-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - name: Free disk space (preinstalled toolchains we do not use)
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /tmp
+      - uses: astral-sh/setup-uv@v7
+        with: { python-version: "3.12" }
+      - run: uv sync --all-packages --frozen
+      - name: Load a month of trades into Parquet and query it
+        run: >-
+          uv run python -m qlab_services.loaders.binance_archive
+          --pairs "${{ inputs.pairs || 'BTCUSDT' }}" --month "${{ inputs.month || '2025-11' }}"
+          --out /tmp/archive --work /tmp --metrics scale-test.json
+      - run: df -h /tmp && du -sh /tmp/archive
+        if: always()
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: scale-test, path: scale-test.json, if-no-files-found: ignore }
+
+  daily-live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with: { python-version: "3.12" }
+      - run: uv sync --all-packages --frozen
+      - name: Fetch every daily source once and convert it
+        env:
+          FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
+        run: |
+          uv run python - <<'PY'
+          import os
+          from collections import Counter
+          from datetime import UTC, datetime
+          from qlab_services.loaders.service import fetch, load_once
+          obs, errors = load_once(fetch, os.environ.get("FRED_API_KEY") or None, datetime.now(UTC))
+          by_series = Counter(o.series_id for o in obs)
+          for s, n in sorted(by_series.items()):
+              latest = max((o for o in obs if o.series_id == s), key=lambda o: o.obs_date)
+              print(f"{s:<12} {n:>3} rows   latest {latest.obs_date} = {latest.value}")
+          print("errors:", errors or "none")
+          assert {"EURUSD.ECB", "SONIA"} <= set(by_series), "ECB or BoE returned nothing"
+          PY

@@ -3,7 +3,8 @@
     <dataset>/venue=<venue>/symbol=<symbol>/date=<YYYY-MM-DD>/hour=<HH>/part-<p>-<offset>.parquet
 
 Raw streams (trades, quotes) are filed by the time we received them, so reading an hour back
-replays it in arrival order; bars are filed by their start time. The file name carries the
+replays it in arrival order; bars are filed by their start time. Daily series go to
+``daily/source=<source>/series=<id>/year=<YYYY>/``. The file name carries the
 Kafka partition and first offset, so rewriting after a crash overwrites the same file.
 """
 
@@ -15,14 +16,15 @@ from typing import Any
 
 import pyarrow as pa
 
-from qcore.data import Bar, Quote, Trade
-from qlab_services.bus.topics import BARS_1M, BARS_1S, QUOTES, TRADES
+from qcore.data import Bar, DailyObservation, Quote, Trade
+from qlab_services.bus.topics import BARS_1M, BARS_1S, DAILY, QUOTES, TRADES
 
 DATASET = {
     TRADES.name: "trades",
     QUOTES.name: "quotes",
     BARS_1S.name: "bars_1s",
     BARS_1M.name: "bars_1m",
+    DAILY.name: "daily",
 }
 
 TS = pa.timestamp("ns", tz="UTC")
@@ -69,14 +71,32 @@ SCHEMAS = {
             ("trade_count", pa.int64()),
         ]
     ),
+    "daily": pa.schema(
+        [
+            ("series_id", TEXT),
+            ("obs_date", pa.date32()),
+            ("value", pa.float64()),
+            ("source", TEXT),
+            ("published_time", TS),
+        ]
+    ),
 }
 
+Archivable = Trade | Quote | Bar | DailyObservation
 
-def file_time_ns(record: Trade | Quote | Bar) -> int:
+
+def file_time_ns(record: Archivable) -> int:
+    if isinstance(record, DailyObservation):
+        return record.published_ts_ns
     return record.start_ns if isinstance(record, Bar) else record.ingest_ts_ns
 
 
-def partition_dir(dataset: str, record: Trade | Quote | Bar) -> str:
+def partition_dir(dataset: str, record: Archivable) -> str:
+    if isinstance(record, DailyObservation):
+        return (
+            f"{dataset}/source={record.source}/series={record.series_id}"
+            f"/year={record.obs_date.year}"
+        )
     t = datetime.fromtimestamp(file_time_ns(record) / 1e9, tz=UTC)
     return (
         f"{dataset}/venue={record.venue.value}/symbol={record.symbol}/date={t:%Y-%m-%d}/hour={t:%H}"
@@ -113,6 +133,15 @@ def to_table(dataset: str, rows: Sequence[Any]) -> pa.Table:
             "ask_size": [r.ask_size for r in rows],
         }
         schema = SCHEMAS["quotes"]
+    elif dataset == "daily":
+        cols = {
+            "series_id": [r.series_id for r in rows],
+            "obs_date": [r.obs_date for r in rows],
+            "value": [r.value for r in rows],
+            "source": [r.source for r in rows],
+            "published_time": [r.published_ts_ns for r in rows],
+        }
+        schema = SCHEMAS["daily"]
     else:
         cols = {
             "start_time": [r.start_ns for r in rows],
