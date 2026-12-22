@@ -13,12 +13,12 @@ from confluent_kafka.schema_registry import SchemaRegistryClient
 from confluent_kafka.schema_registry.avro import AvroDeserializer, AvroSerializer
 from confluent_kafka.serialization import MessageField, SerializationContext
 
-from qcore.data import Bar, Quote, Trade, Venue
+from qcore.data import Bar, DailyObservation, Quote, Trade, Venue
 from qlab_services.bus import schemas, topics
 
 log = logging.getLogger(__name__)
 
-Record = Trade | Quote | Bar
+Record = Trade | Quote | Bar | DailyObservation
 
 # topic -> (schema, to_dict, from_dict)
 _CODECS: dict[str, tuple[dict[str, Any], Callable[..., Any], Callable[..., Any]]] = {
@@ -26,6 +26,7 @@ _CODECS: dict[str, tuple[dict[str, Any], Callable[..., Any], Callable[..., Any]]
     topics.QUOTES.name: (schemas.QUOTE_SCHEMA, schemas.quote_to_dict, schemas.quote_from_dict),
     topics.BARS_1S.name: (schemas.BAR_SCHEMA, schemas.bar_to_dict, schemas.bar_from_dict),
     topics.BARS_1M.name: (schemas.BAR_SCHEMA, schemas.bar_to_dict, schemas.bar_from_dict),
+    topics.DAILY.name: (schemas.DAILY_SCHEMA, schemas.daily_to_dict, schemas.daily_from_dict),
 }
 
 
@@ -56,9 +57,14 @@ class RecordProducer:
 
     def send(self, topic: str, record: Record) -> None:
         value = self._serializers[topic](record, SerializationContext(topic, MessageField.VALUE))
+        key = (
+            record.series_id.encode()
+            if isinstance(record, DailyObservation)
+            else record_key(record.venue, record.symbol)
+        )
         self._producer.produce(
             topic,
-            key=record_key(record.venue, record.symbol),
+            key=key,
             value=value,
             on_delivery=self._on_delivery,
         )

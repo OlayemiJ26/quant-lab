@@ -6,9 +6,10 @@ backward compatible: new fields need defaults (ADR 0005).
 
 from __future__ import annotations
 
+from datetime import date
 from typing import Any
 
-from qcore.data import Bar, BarInterval, Quote, Side, Trade, Venue
+from qcore.data import Bar, BarInterval, DailyObservation, Quote, Side, Trade, Venue
 
 TRADE_SCHEMA: dict[str, Any] = {
     "type": "record",
@@ -146,4 +147,41 @@ def bar_from_dict(d: dict[str, Any], _ctx: object = None) -> Bar:
         volume=d["volume"],
         quote_volume=d["quote_volume"],
         trade_count=d["trade_count"],
+    )
+
+
+DAILY_SCHEMA: dict[str, Any] = {
+    "type": "record",
+    "name": "DailyObservation",
+    "namespace": "quantlab.md.v1",
+    "fields": [
+        {"name": "series_id", "type": "string"},
+        {"name": "obs_date", "type": {"type": "int", "logicalType": "date"}},
+        {"name": "value", "type": "double"},
+        {"name": "source", "type": "string"},
+        {"name": "published_ts_ns", "type": "long"},
+    ],
+}
+
+
+def daily_to_dict(d: DailyObservation, _ctx: object = None) -> dict[str, Any]:
+    return {
+        "series_id": d.series_id,
+        "obs_date": d.obs_date,
+        "value": d.value,
+        "source": d.source,
+        "published_ts_ns": d.published_ts_ns,
+    }
+
+
+def daily_from_dict(d: dict[str, Any], _ctx: object = None) -> DailyObservation:
+    obs = d["obs_date"]
+    return DailyObservation(
+        series_id=d["series_id"],
+        obs_date=obs
+        if isinstance(obs, date)
+        else date.fromordinal(date(1970, 1, 1).toordinal() + obs),
+        value=d["value"],
+        source=d["source"],
+        published_ts_ns=d["published_ts_ns"],
     )

@@ -13,6 +13,13 @@ bar1s:([sym:`symbol$(); venue:`symbol$(); time:`timestamp$()] open:`float$(); hi
 
 bar1m:`sym`venue`time xkey 0#0!bar1s;
 
-.qlab.tables:`trade`quote`bar1s`bar1m;
-.qlab.keyed:`bar1s`bar1m;
-.qlab.timeCols:`time`ingestTime`exchTime;   / sent as raw longs, cast here
+/ Daily series: keyed by publication time too, so revisions keep the earlier print and a
+/ query can ask what was known at any moment. obsDate is the day the value is for; "value"
+/ and "date" are avoided as names (a q keyword, and the HDB's partition column).
+daily:([series:`symbol$(); obsDate:`date$(); published:`timestamp$()] val:`float$();
+  source:`symbol$());
+
+.qlab.tables:`trade`quote`bar1s`bar1m`daily;
+.qlab.keyed:`bar1s`bar1m`daily;
+.qlab.keys:`bar1s`bar1m`daily!(`sym`venue`time;`sym`venue`time;`series`obsDate`published);
+.qlab.timeCols:`time`ingestTime`exchTime`published;   / sent as raw longs, cast here

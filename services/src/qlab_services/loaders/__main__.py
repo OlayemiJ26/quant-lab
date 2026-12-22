@@ -1,4 +1,4 @@
-from qlab_runtime import run_stub_service
+from qlab_services.loaders.service import main
 
 if __name__ == "__main__":
-    run_stub_service("loaders", built_in="milestone 5")
+    main()

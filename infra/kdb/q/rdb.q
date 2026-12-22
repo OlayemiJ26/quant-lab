@@ -13,18 +13,21 @@
 / Time columns arrive as longs (ns since 2000, nulls as 0N) and are cast to timestamps.
 .qlab.upd:{[t;d]
   d:@[d;.qlab.timeCols inter key d;"p"$];
-  $[t in .qlab.keyed; t upsert `sym`venue`time xkey flip d; t insert flip d];
+  if[`obsDate in key d; d[`obsDate]:"d"$d`obsDate];    / days since 2000-01-01
+  $[t in .qlab.keyed; t upsert .qlab.keys[t] xkey flip d; t insert flip d];
   .qlab.rows[t]+:count first d;
   count first d}
 
-/ Save one table's rows for date d to the HDB, keep the rest in memory.
+/ Save one table's rows for date d to the HDB, keep the rest in memory. Market data is
+/ filed by its time; daily series by the day they were published.
+.qlab.dayOf:{[t;x]$[t=`daily; `date$x`published; `date$x`time]};
 .qlab.saveTable:{[d;t]
   rows:0!value t;                      / "all" is a q keyword, hence "rows"
-  keep:select from rows where not d=`date$time;
-  t set distinct select from rows where d=`date$time;  / distinct drops redelivered rows
+  keep:rows where not d=.qlab.dayOf[t;rows];
+  t set distinct rows where d=.qlab.dayOf[t;rows];     / distinct drops redelivered rows
   n:count value t;
-  if[n; .Q.dpft[.qlab.hdbDir;d;`sym;t]];
-  t set $[t in .qlab.keyed; `sym`venue`time xkey keep; keep];
+  if[n; .Q.dpft[.qlab.hdbDir;d;$[t=`daily;`series;`sym];t]];
+  t set $[t in .qlab.keyed; .qlab.keys[t] xkey keep; keep];
   n}
 
 .qlab.eod:{[d]

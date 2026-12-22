@@ -42,6 +42,7 @@ Q_SCHEMA = {
         "quoteVolume",
         "trades",
     ],
+    "daily": ["series", "obsDate", "published", "val", "source"],
 }
 
 
@@ -56,7 +57,12 @@ def test_q_schema_file_declares_the_same_columns() -> None:
     from pathlib import Path
 
     text = Path(__file__).parents[2].joinpath("infra/kdb/q/schema.q").read_text()
-    for table, src in (("trade", "trade"), ("quote", "quote"), ("bar1m", "bar1s")):
+    for table, src in (
+        ("trade", "trade"),
+        ("quote", "quote"),
+        ("bar1m", "bar1s"),
+        ("daily", "daily"),
+    ):
         block = text.split(f"{src}:(")[1].split("$());")[0] + "$()"  # up to the last column
         assert re.findall(r"(\w+):`\w+\$\(\)", block) == Q_SCHEMA[table]
 
@@ -69,6 +75,16 @@ def test_q_types_symbols_longs_floats_timestamps() -> None:
     assert isinstance(q["time"], kx.LongVector)  # cast to timestamp inside q
     assert q["time"].py() == [T0 - 946_684_800_000_000_000]  # ns since 2000
     assert isinstance(to_q(columns_for("trade", [TRADE])), kx.Dictionary)
+
+
+def test_daily_dates_are_days_since_2000() -> None:
+    from datetime import date
+
+    from qcore.data import DailyObservation
+
+    cols = columns_for("daily", [DailyObservation("SOFR", date(2025, 12, 1), 3.66, "fred", T0)])
+    assert list(cols) == Q_SCHEMA["daily"]
+    assert int(cols["obsDate"][0]) == (date(2025, 12, 1) - date(2000, 1, 1)).days
 
 
 def test_missing_exchange_time_becomes_q_null() -> None:
