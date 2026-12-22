@@ -235,14 +235,14 @@ def app_from_env() -> FastAPI:
         storage_used,
     )
     from qlab_services.api.store import KdbStore
-    from qlab_services.archiver.service import s3_from_env
+    from qlab_services.archiver.service import s3_filesystem
 
     os.environ.setdefault("PYKX_UNLICENSED", "true")
     kdb = KdbStore(
         (os.environ.get("KDB_HOST", "kdb-rdb"), int(os.environ.get("KDB_PORT", "5010"))),
         (os.environ.get("KDB_HDB_HOST", "kdb-hdb"), int(os.environ.get("KDB_HDB_PORT", "5012"))),
     )
-    s3, bucket = s3_from_env()
+    s3, bucket = s3_filesystem()  # no bucket call until a request needs it
     pairs = [p.strip().upper() for p in os.environ.get("STREAM_PAIRS", "").split(",") if p]
     cfg = OverviewConfig(pairs=pairs) if pairs else OverviewConfig()
     urls = parse_health_urls(os.environ.get("QLAB_HEALTH_URLS", ""))

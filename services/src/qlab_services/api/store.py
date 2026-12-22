@@ -265,7 +265,7 @@ class KdbStore:
         return [seen[k] for k in sorted(seen)]
 
     def stats(self) -> dict[str, Any]:
-        raw = self._call("rdb", "{(.qlab.stats[]),enlist[`latency]!enlist .qlab.latency[]}").py()
+        raw = self._call("rdb", "{(.qlab.stats[]),enlist[`latency]!enlist .qlab.latency[]}[]").py()
         out: dict[str, Any] = {}
         for k, v in raw.items():
             if isinstance(v, dict):
