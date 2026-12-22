@@ -44,3 +44,11 @@ Hybrid build: **pair-built** = `qcore.data` (schemas, snapshot, calendars, day c
 ## Decisions
 
 See `docs/adr/`. 0001 monorepo and stack; 0002 Redpanda; 0003 KDB-X only in Phase 1; 0004 SeaweedFS for S3; 0005 Avro with schema registry; 0006 bar builder delivery and restarts; 0007 storage layout and delivery.
+
+## Milestone 5: daily loaders, bulk archive, scale test (22 Dec 2026)
+
+- Daily loaders for ECB and Bank of England fetched live; FRED waits for the `FRED_API_KEY` secret.
+- Our bars match Binance's 1-minute klines exactly for BTCUSDT on 2025-12-01 (1,440 bars).
+- Scale test: 169,048,376 November 2025 trades loaded to Parquet at about 893k rows/s on a 4-CPU
+  GitHub runner; a full-month VWAP query took 1.51 s. Details: results/phase-1/m5-data-checks.md.
+- Next: milestone 6, the API.
