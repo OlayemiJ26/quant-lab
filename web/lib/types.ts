@@ -53,6 +53,7 @@ export interface ServiceHealth {
 
 export interface Ops {
   synthetic?: boolean;
+  recorded_at?: string;
   services: Record<string, ServiceHealth>;
   consumer_lag: Record<string, { topics?: Record<string, number>; total?: number; error?: string }>;
   kdb: {

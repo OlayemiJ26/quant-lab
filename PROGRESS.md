@@ -75,3 +75,15 @@ See `docs/adr/`. 0001 monorepo and stack; 0002 Redpanda; 0003 KDB-X only in Phas
 - `tools/dev_api.py` runs the API on synthetic data for UI work; screens show a synthetic banner.
 - Fixed: the 24h change was blank whenever as-of fell between whole minutes (found on screen).
 - Next: milestone 8, the server (options and costs first), the recording and the replay snapshot.
+
+## Milestone 8: deployment (in progress, 22 Dec 2026)
+
+- Server: Hetzner Cloud CPX52 (12 vCPU, 24 GB, 480 GB), Helsinki, Ubuntu 24.04, billed hourly.
+  CX53 and CAX41 were out of stock. Connectivity check passed for all 12 outside sources.
+- Hardened: key-only SSH as a non-root user, ufw and Hetzner firewall SSH only, every stack port
+  bound to 127.0.0.1 (screens reached through an SSH tunnel).
+- First live run found a bug: the kdb handler never subscribed to md.daily.v1, so rates and FX
+  stayed empty. Fixed, with a test that every kdb table has a topic feeding it.
+- Added a Live mid-price column (latest best bid/offer, 1.5 s refresh, live mode only).
+- Tools ready: measure_server.py (results write-up) and export_replay.py (Vercel copy).
+- Still to do: a day of data, measurement, the 60-second recording, replay export, Vercel.

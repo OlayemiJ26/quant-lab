@@ -41,3 +41,22 @@ ssh -L 3000:localhost:3000 quant@<server-ip>    # then open http://localhost:300
 | From creation | TCP 22 (SSH) |
 | Web step, only once agreed | TCP 443 (HTTPS), plus TCP 80 for the certificate check |
 Kafka, kdb, S3 and the API are never opened to the internet.
+
+## 5. Measure (after the stack has run for a while)
+```
+python3 tools/measure_server.py --minutes 30
+```
+Samples /v1/ops and /v1/snapshot every 10 s and writes `results/phase-1/m8-server-<time>.json`:
+exchange-to-kdb latency, message rates, consumer lag, kdb memory and rows, storage, and how
+fresh the prices were. Figures are as measured on this server in that window.
+
+## 6. Record the replay copy for Vercel (after at least a day of data)
+```
+python3 tools/export_replay.py --hours 24 --every-minutes 15
+git add web/public/replay results/phase-1 && git commit -m "data: recorded replay" && git push
+```
+The Vercel project builds `web/` with `NEXT_PUBLIC_STATIC=1`: pages read these recorded files,
+the Replay menu lists the recorded times, and Live is switched off with a note.
+
+## 7. Stop paying
+Delete the server in the Hetzner console. Powering it off does not stop billing.

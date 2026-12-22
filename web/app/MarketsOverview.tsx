@@ -3,6 +3,7 @@
 import Link from "next/link";
 
 import { crossRate } from "@/lib/cross";
+import { STATIC } from "@/lib/dataMode";
 import { bp, compact, fxRate, pct, pctFromFraction, price, rate, shortDate, tone, zscore } from "@/lib/format";
 import type { Alert, LiveQuotes, Snapshot } from "@/lib/types";
 import { useAsOf } from "./components/asOf";
@@ -10,6 +11,7 @@ import { LivePrice } from "./components/LivePrice";
 import { Notice, Panel } from "./components/Panel";
 import { TopBar } from "./components/TopBar";
 import { useApi } from "./components/useApi";
+import { useManifest } from "./components/useManifest";
 
 const ALERT_TITLE: Record<Alert["kind"], string> = {
   large_move: "Big move",
@@ -27,6 +29,7 @@ export function MarketsOverview() {
   const { mode, asOf, query } = useAsOf();
   const snap = useApi<Snapshot>(`v1/snapshot${query}`, mode === "live" ? 5000 : undefined);
   const s = snap.data;
+  const manifest = useManifest();
   // Live mid-prices: live mode only. A replay shows closed-bar prices alone.
   const live = useApi<LiveQuotes>(mode === "live" ? "v1/live/quotes" : null, LIVE_POLL_MS);
   const liveBySymbol = new Map((live.data?.quotes ?? []).map((q) => [q.symbol, q]));
@@ -49,7 +52,14 @@ export function MarketsOverview() {
       {s?.synthetic && (
         <Notice kind="warn">Synthetic data from the developer API (tools/dev_api.py). These are not market prices.</Notice>
       )}
-      {mode === "replay" && s && (
+      {STATIC && manifest && (
+        <Notice>
+          Recorded copy: {manifest.times.length} snapshots captured on the live server every{" "}
+          {manifest.every_minutes} minutes, last on {manifest.recorded_at.slice(0, 10)}. Choose a time
+          at the top right. Live prices run on the server only.
+        </Notice>
+      )}
+      {mode === "replay" && s && !STATIC && (
         <Notice>Replay: every panel shows only what was known at {s.as_of.replace("T", " ").slice(0, 19)} UTC.</Notice>
       )}
 
