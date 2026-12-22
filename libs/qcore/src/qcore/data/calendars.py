@@ -167,3 +167,6 @@ class BusinessDayConvention(StrEnum):
 TARGET = Calendar("TARGET", frozenset({SAT, SUN}), _target_holidays)
 UK = Calendar("UK", frozenset({SAT, SUN}), _uk_holidays)
 CRYPTO = Calendar("CRYPTO", frozenset(), _no_holidays)
+# Monday to Friday with no holidays. Used for US series until a US (SIFMA) calendar is added,
+# so a US holiday can show as a day not yet published.
+WEEKDAYS = Calendar("WEEKDAYS", frozenset({SAT, SUN}), _no_holidays)

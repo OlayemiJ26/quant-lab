@@ -98,7 +98,7 @@ jobs:
           KDB_HOST_TEST: localhost
         run: |
           uv sync --all-packages --frozen
-          uv run pytest -v services/tests/test_integration_kdb.py || { cat /tmp/rdb.log /tmp/hdb.log; exit 1; }
+          uv run pytest -v services/tests/test_integration_kdb.py services/tests/test_integration_kdb_api.py || { cat /tmp/rdb.log /tmp/hdb.log; exit 1; }
 
   web:
     runs-on: ubuntu-latest
