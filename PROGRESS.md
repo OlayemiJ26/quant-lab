@@ -31,9 +31,9 @@ Hybrid build: **pair-built** = `qcore.data` (schemas, snapshot, calendars, day c
 
 ## Open items
 
-- [ ] KDB-X Community licence from the KX Developer Center (owner) - needed by milestone 4. Goes in `.env` as `KDB_LICENSE_B64`.
-- [ ] FRED API key (owner) - needed by milestone 5. Goes in `.env` as `FRED_API_KEY`.
-- [ ] Phase A server: provider, region (UK/EU) and size - Claude proposes options and costs before milestone 8; nothing bought without the owner's go-ahead.
+- [x] KDB-X Community licence: in `.env` and the CI secret `KDB_LICENSE_B64`.
+- [ ] FRED API key: in `.env` and the CI secret `FRED_API_KEY`; FRED series are not loaded until it is set.
+- [ ] Phase A server: provider, region (UK/EU) and size, chosen from a cost comparison before milestone 8.
 - [ ] Pin image versions for Redpanda and SeaweedFS after the first pull on the server.
 
 ## Deferred by design
