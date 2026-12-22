@@ -11,11 +11,12 @@ from __future__ import annotations
 import math
 import random
 import time
+from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 
 import uvicorn
 
-from qcore.data import Bar, BarInterval, DailyObservation, Venue
+from qcore.data import Bar, BarInterval, DailyObservation, Quote, Venue
 from qlab_services.api.app import ApiDeps, create_app
 from qlab_services.api.overview import DEFAULT_PAIRS, OverviewConfig
 from qlab_services.api.store import MemoryStore
@@ -149,8 +150,33 @@ def ops() -> dict[str, object]:
     }
 
 
+class TickingStore(MemoryStore):
+    """Quotes that move a little on every request, around each pair's latest bar close."""
+
+    def __init__(self, bars: list[Bar], daily: list[DailyObservation]):
+        super().__init__(bars, daily)
+        self._mid = {}
+        for b in bars:
+            self._mid[b.symbol] = b.close
+        self._rng = random.Random(3)
+        self._uid = 0
+
+    def latest_quotes(self, venue: Venue, symbols: Sequence[str]) -> list[Quote]:
+        now = time.time_ns()
+        out = []
+        for sym in symbols:
+            if sym not in self._mid:
+                continue
+            if self._rng.random() < 0.7:  # not every pair ticks on every poll
+                self._mid[sym] *= math.exp(self._rng.gauss(0, 0.0004))
+            mid, half = self._mid[sym], self._mid[sym] * 0.00005
+            self._uid += 1
+            out.append(Quote(venue, sym, self._uid, mid - half, 1.0, mid + half, 1.0, now, now))
+        return out
+
+
 if __name__ == "__main__":
     now = time.time_ns()
-    store = MemoryStore(bars(now), daily(now))
+    store = TickingStore(bars(now), daily(now))
     app = create_app(ApiDeps(store=store, overview=OverviewConfig(), ops=ops, synthetic=True))
     uvicorn.run(app, host="127.0.0.1", port=8000)

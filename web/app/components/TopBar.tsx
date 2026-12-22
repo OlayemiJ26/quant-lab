@@ -3,8 +3,10 @@
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
+import { STATIC } from "@/lib/dataMode";
 import { clock } from "@/lib/format";
 import { useAsOf } from "./asOf";
+import { useManifest } from "./useManifest";
 
 /** "2026-12-17T14:00:00Z" <-> the value of an <input type="datetime-local"> read as UTC. */
 function toInput(iso: string | null): string {
@@ -27,6 +29,7 @@ export function TopBar({ title, asOfIso, replayable = true }: {
   const [value, setValue] = useState(toInput(asOf));
   useEffect(() => setValue(toInput(asOf)), [asOf]);
 
+  const manifest = useManifest();
   const go = (iso: string | null) => {
     setPicking(false);
     router.push(iso ? `${path}?as_of=${encodeURIComponent(iso)}` : path);
@@ -35,7 +38,20 @@ export function TopBar({ title, asOfIso, replayable = true }: {
   return (
     <div className="topbar">
       <h1>{title}</h1>
-      {replayable && (
+      {replayable && STATIC && (
+        <div className="switch" role="group" aria-label="Live or replay">
+          <button type="button" disabled title="Live prices run on the server only">Live</button>
+          <label className="on recorded">
+            <span className="sr-only">Recorded time (UTC)</span>
+            <select value={asOf ?? ""} onChange={(e) => go(e.target.value)}>
+              {(manifest?.times ?? []).map((t) => (
+                <option key={t} value={t}>Replay: {t.slice(5, 10)} {t.slice(11, 16)} UTC</option>
+              ))}
+            </select>
+          </label>
+        </div>
+      )}
+      {replayable && !STATIC && (
         <div className="switch" role="group" aria-label="Live or replay">
           <button type="button" className={mode === "live" ? "on" : ""} aria-pressed={mode === "live"}
                   onClick={() => go(null)}>Live</button>

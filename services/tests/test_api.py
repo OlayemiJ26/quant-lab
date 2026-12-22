@@ -5,7 +5,7 @@ from datetime import date
 import pytest
 from fastapi.testclient import TestClient
 
-from qcore.data import Bar, BarInterval, DailyObservation, Venue
+from qcore.data import Bar, BarInterval, DailyObservation, Quote, Venue
 from qlab_services.api.app import REPLAY_MIN_AGE_S, ApiDeps, create_app, service_alerts
 from qlab_services.api.overview import OverviewConfig, iso_ns, parse_as_of
 from qlab_services.api.store import MemoryStore, hourly_from_bars
@@ -189,3 +189,22 @@ def test_changes_work_when_as_of_is_not_on_a_whole_minute() -> None:
     assert btc["change_1h"] == pytest.approx(101.0 / 161.0 - 1)
     # Volume still counts only bars that started within the last 24 hours.
     assert btc["volume_24h"] == pytest.approx(sum(100.0 + i for i in range(1, 1440)))
+
+
+def test_live_quotes_give_mid_spread_and_age() -> None:
+    def quote(sym: str, uid: int, bid: float, ask: float, at: int) -> Quote:
+        return Quote(Venue.BINANCE, sym, uid, bid, 1.0, ask, 2.0, at - 5_000_000, at)
+
+    store = MemoryStore(
+        quotes=[
+            quote("BTCUSDT", 1, 99.0, 101.0, NOW - 2 * S),
+            quote("BTCUSDT", 2, 100.0, 100.2, NOW - 300_000_000),
+            quote("SOLUSDT", 7, 9.0, 9.1, NOW - S),
+        ]
+    )
+    c = TestClient(create_app(ApiDeps(store=store, overview=CFG, clock_ns=lambda: NOW)))
+    body = c.get("/v1/live/quotes").json()
+    (btc,) = body["quotes"]  # SOL is not in this config's pairs; ETH has no quote
+    assert (btc["bid"], btc["ask"], btc["age_ms"]) == (100.0, 100.2, 300)
+    assert btc["mid"] == pytest.approx(100.1)
+    assert btc["spread_bps"] == pytest.approx(0.2 / 100.1 * 1e4)

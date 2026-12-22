@@ -53,6 +53,7 @@ export interface ServiceHealth {
 
 export interface Ops {
   synthetic?: boolean;
+  recorded_at?: string;
   services: Record<string, ServiceHealth>;
   consumer_lag: Record<string, { topics?: Record<string, number>; total?: number; error?: string }>;
   kdb: {
@@ -64,4 +65,19 @@ export interface Ops {
     latency?: { count: number; p50: number | null; p95: number | null; p99: number | null };
   };
   storage: { error?: string; bytes?: number; files?: number; by_dataset?: Record<string, number> };
+}
+
+export interface LiveQuote {
+  symbol: string;
+  bid: number;
+  ask: number;
+  mid: number;
+  spread_bps: number;
+  received_ns: number;
+  age_ms: number;
+}
+
+export interface LiveQuotes {
+  as_of_ns: number;
+  quotes: LiveQuote[];
 }

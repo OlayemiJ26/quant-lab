@@ -9,6 +9,11 @@
 .qlab.today:.z.d;                 / UTC date
 .qlab.rows:.qlab.tables!count each value each .qlab.tables;
 
+/ Latest quote per symbol and venue, for the dashboard's live price. Kept in memory only:
+/ not in .qlab.tables, so end of day never saves it. Reading it costs one row per symbol,
+/ where searching the quote table would scan millions of rows on every poll.
+latestQuote:`sym`venue xkey 0#quote;
+
 / Called by the kdb handler: t is a table name, d a dict of columns in schema order.
 / Time columns arrive as longs (ns since 2000, nulls as 0N) and are cast to timestamps.
 .qlab.upd:{[t;d]
@@ -16,6 +21,7 @@
   if[`obsDate in key d; d[`obsDate]:"d"$d`obsDate];    / days since 2000-01-01
   $[t in .qlab.keyed; t upsert .qlab.keys[t] xkey flip d; t insert flip d];
   if[t=`trade; .qlab.lat:neg[.qlab.latN] sublist .qlab.lat,"j"$.z.p-d`time];
+  if[t=`quote; `latestQuote upsert select by sym, venue from flip d];   / last row of each
   .qlab.rows[t]+:count first d;
   count first d}
 

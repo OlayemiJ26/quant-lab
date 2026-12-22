@@ -1,13 +1,18 @@
 import contextlib
 import os
+import re
+from pathlib import Path
 
 os.environ.setdefault("PYKX_UNLICENSED", "true")
 
+from datetime import date
+
 import pykx as kx
 
-from qcore.data import Bar, BarInterval, Quote, Side, Trade, Venue
+from qcore.data import Bar, BarInterval, DailyObservation, Quote, Side, Trade, Venue
+from qlab_services.bus.topics import DAILY
 from qlab_services.kdb_handler.batcher import KdbBatcher
-from qlab_services.kdb_handler.columns import columns_for, q_vectors, to_q
+from qlab_services.kdb_handler.columns import TOPIC_TABLE, columns_for, q_vectors, to_q
 
 T0 = 1_766_313_000_123_456_789
 TRADE = Trade(Venue.BINANCE, "BTCUSDT", 7, 96_412.5, 0.25, Side.SELL, T0, T0 + 1_000)
@@ -125,3 +130,21 @@ def test_failed_send_keeps_the_batch_for_retry() -> None:
         b.flush()
     assert b.size == 1  # nothing lost
     assert b.flush() == ["m1"]
+
+
+def test_every_kdb_table_has_a_topic_feeding_it() -> None:
+    """The handler subscribes to TOPIC_TABLE's topics, so a table missing here never fills.
+    (The daily table was, until the first server run showed empty rates.)"""
+    schema = (Path(__file__).parents[2] / "infra/kdb/q/schema.q").read_text()
+    declared = re.search(r"^\.qlab\.tables:`(.*);$", schema, re.M)
+    assert declared is not None
+    assert sorted(TOPIC_TABLE.values()) == sorted(declared.group(1).split("`"))
+
+
+def test_batcher_routes_daily_records_to_the_daily_table() -> None:
+    sent: list[tuple[str, int]] = []
+    batcher = KdbBatcher(lambda table, cols: sent.append((table, len(next(iter(cols.values()))))))
+    obs = DailyObservation("SONIA", date(2025, 12, 19), 3.97, "boe", 1_766_404_800 * 10**9)
+    batcher.add(DAILY.name, obs, "handle")
+    assert batcher.flush() == ["handle"]
+    assert sent == [("daily", 1)]

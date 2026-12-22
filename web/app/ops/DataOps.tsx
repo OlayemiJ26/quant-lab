@@ -1,5 +1,6 @@
 "use client";
 
+import { STATIC } from "@/lib/dataMode";
 import { age, bytes, compact, ms } from "@/lib/format";
 import type { Ops, ServiceHealth } from "@/lib/types";
 import { Notice, Panel } from "../components/Panel";
@@ -43,8 +44,11 @@ function headline(svc: ServiceHealth): string {
 export function DataOps() {
   const ops = useApi<Ops>("v1/ops", 5000);
   const o = ops.data;
-  const nowNs = (ops.fetchedAt ?? Date.now()) * 1e6;
-  const asOfIso = ops.fetchedAt ? new Date(ops.fetchedAt).toISOString() : null;
+  // A recording is shown as of the moment it was taken, not as of now.
+  const recordedMs = STATIC && o?.recorded_at ? Date.parse(o.recorded_at) : null;
+  const nowNs = (recordedMs ?? ops.fetchedAt ?? Date.now()) * 1e6;
+  const asOfIso = recordedMs !== null ? new Date(recordedMs).toISOString()
+    : ops.fetchedAt ? new Date(ops.fetchedAt).toISOString() : null;
 
   const services = Object.entries(o?.services ?? {});
   const healthy = services.filter(([, s]) => GOOD.has(s.status)).length;
@@ -71,6 +75,9 @@ export function DataOps() {
       </div>
       {ops.error && <Notice kind="error">Ops data unavailable: {ops.error}</Notice>}
       {ops.loading && !o && <Notice>Loading…</Notice>}
+      {STATIC && o && (
+        <Notice>Recorded on the live server at {asOfIso?.replace("T", " ").slice(0, 16)} UTC. This copy has no live server behind it.</Notice>
+      )}
       {o?.synthetic && (
         <Notice kind="warn">Synthetic figures from the developer API (tools/dev_api.py), not a running platform.</Notice>
       )}
