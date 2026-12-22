@@ -80,7 +80,7 @@ The same records flow through all three stores: Kafka topics hold them for repla
 
 ## Expected output
 
-At the end of Phase 1 you will see two working pages, mocked up in [Quant Lab Phase 1 screens](https://claude.ai/artifact/BbXDwMA94azwc8c3jd3nbs). Every figure in the mock-ups is illustrative and labelled that way on screen; the built pages show live or replayed values only.
+At the end of Phase 1 the dashboard has two working pages, designed before the build. Every figure in the mock-ups is illustrative and labelled that way on screen; the built pages show live or replayed values only.
 
 **Markets overview** answers “what moved, and can I trust the data?” in one glance:
 
@@ -135,7 +135,7 @@ Phase 1 is done when every box below is ticked and its evidence is in the repo. 
 
 ## Milestones and open decisions
 
-Phase 1 is planned as eight milestones of about 5 part-time weeks in total. Each milestone ends with tests passing, a pull request and a short review with you.
+Phase 1 is planned as eight milestones of about 5 part-time weeks in total. Each milestone ends with tests passing, a pull request and a review.
 
 1. **Repo and skeleton:** monorepo layout, Docker Compose with every service stubbed, CI, `PROGRESS.md`.
 2. **`qcore.data`:** schemas, the snapshot object, calendars and day counts, with tests.
@@ -155,13 +155,16 @@ Phase 1 is planned as eight milestones of about 5 part-time weeks in total. Each
 | S3-compatible object store | A self-hosted open-source store such as SeaweedFS or Garage, licence confirmed in the ADR | [MinIO’s community edition is no longer maintained](https://github.com/minio/MinIO) and now ships as source code only |
 | Message format | Avro with Redpanda’s schema registry | Typed, versioned records that older and newer services can both read |
 | Pairs streamed | BTC, ETH, SOL, XRP, BNB, ADA, DOGE, AVAX, LINK and LTC against USDT | Liquid enough for steady flow, few enough for the memory cap |
-| Server | UK or EU region, sized for the 16 GB kdb cap plus the other services | I’ll propose providers and monthly costs before anything is bought |
+| Server | UK or EU region, sized for the 16 GB kdb cap plus the other services | Providers and monthly costs compared before anything is bought |
 
 Redpanda’s Community Edition is [free to use in production on up to 50 cores](https://docs.redpanda.com/current/get-started/licensing/overview), which this project stays well under.
 
-**What I need from you**
+**Decisions taken**
 
-- [ ] Sign off this spec, or tell me what to change.
-- [ ] Confirm the repo name and that it can be public.
-- [ ] Choose a build mode once the spec is agreed: pair-build, full build, or hybrid.
-- [ ] Later, before milestone 5: a free FRED API key, which you put in the server’s `.env` yourself and never paste into chat.
+- Spec signed off on 21 December 2026, with the recommendations above.
+- Repository `quant-lab`, public from the start.
+- Build mode: hybrid. The core maths (`qcore.data`, the bar builder's maths, trade de-duplication) is
+  pair-built one function at a time; the plumbing (Docker, Kafka, loaders, API, UI, CI) is built in
+  reviewed milestones.
+- API keys and licences (FRED, KDB-X) live in the server's `.env` and in encrypted CI secrets, never
+  in the repository.

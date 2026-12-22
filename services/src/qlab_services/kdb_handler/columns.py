@@ -12,13 +12,14 @@ from typing import Any
 import numpy as np
 
 from qcore.data import Bar, DailyObservation, Quote, Trade
-from qlab_services.bus.topics import BARS_1M, BARS_1S, QUOTES, TRADES
+from qlab_services.bus.topics import BARS_1M, BARS_1S, DAILY, QUOTES, TRADES
 
 TOPIC_TABLE = {
     TRADES.name: "trade",
     QUOTES.name: "quote",
     BARS_1S.name: "bar1s",
     BARS_1M.name: "bar1m",
+    DAILY.name: "daily",
 }
 
 # q timestamps count nanoseconds from 2000-01-01; ours count from 1970-01-01.

@@ -46,6 +46,27 @@ uv run mypy
 uv run pytest
 ```
 
+## Dashboard
+
+`docker compose -f infra/compose.yaml --profile kdb up --build`, then open http://localhost:3000.
+To work on the screens without the stack: `uv run python tools/dev_api.py`, then in `web/`
+run `API_URL=http://localhost:8000 npm run dev`. That API serves synthetic data and the pages say so.
+
+## API
+
+Once the stack is up, interactive docs are at http://localhost:8000/docs.
+
+| Endpoint | What it returns |
+|---|---|
+| `GET /v1/snapshot` | Markets overview now: crypto moves, rates, FX, alerts |
+| `GET /v1/snapshot?as_of=2026-12-18T14:00:00Z` | The same, replayed exactly as known at that moment |
+| `GET /v1/history/bars?symbol=BTCUSDT&start=...&end=...&interval=1m` | 1-second or 1-minute bars from kdb |
+| `GET /v1/history/daily?series=SOFR&start=2026-12-01&end=2026-12-31` | Every print of a daily series; add `as_of` for what was known then |
+| `GET /v1/history/trades/hourly?symbol=BTCUSDT&start=2025-11-01&end=2025-11-30` | Hourly bars computed from the Parquet trade archive |
+| `GET /v1/ops` | Data and ops: service health, consumer lag, kdb memory and latency, storage |
+
+Design notes: [ADR 0008](docs/adr/0008-api-snapshot-and-history.md).
+
 ## How this was built
 
 Built with AI assistance (Claude). Core maths and data-handling functions are pair-built one function at a time and reviewed before commit; plumbing (Docker, API routes, UI) is built in reviewed milestones. Each section's docs record which was which.

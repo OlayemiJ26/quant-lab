@@ -91,3 +91,14 @@ def test_one_failing_source_does_not_stop_the_others() -> None:
         o.published_ts_ns == int(datetime(2025, 12, 6, 12, tzinfo=UTC).timestamp() * 1e9)
         for o in obs
     )
+
+
+def test_rows_by_source() -> None:
+    from qlab_services.loaders.service import rows_by_source
+
+    obs = [
+        DailyObservation("SONIA", date(2025, 12, 1), 3.9, "boe", 1_764_633_600 * 10**9),
+        DailyObservation("EURUSD.ECB", date(2025, 12, 1), 1.1, "ecb", 1_764_633_600 * 10**9),
+        DailyObservation("SONIA", date(2025, 12, 2), 3.9, "boe", 1_764_720_000 * 10**9),
+    ]
+    assert rows_by_source(obs) == {"boe": 2, "ecb": 1}

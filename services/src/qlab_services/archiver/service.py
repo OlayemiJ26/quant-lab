@@ -19,7 +19,8 @@ from qlab_services.bus.topics import ensure_topics
 log = logging.getLogger("archiver")
 
 
-def s3_from_env() -> tuple[fs.FileSystem, str]:
+def s3_filesystem() -> tuple[fs.FileSystem, str]:
+    """The S3 store and bucket from the environment. Connects lazily, on first use."""
     endpoint = os.environ.get("S3_ENDPOINT", "http://s3:8333")
     scheme, _, host = endpoint.partition("://")
     s3 = fs.S3FileSystem(
@@ -30,7 +31,11 @@ def s3_from_env() -> tuple[fs.FileSystem, str]:
         access_key=os.environ.get("S3_ACCESS_KEY"),
         secret_key=os.environ.get("S3_SECRET_KEY"),
     )
-    bucket = os.environ.get("S3_BUCKET_RAW", "quantlab-raw")
+    return s3, os.environ.get("S3_BUCKET_RAW", "quantlab-raw")
+
+
+def s3_from_env() -> tuple[fs.FileSystem, str]:
+    s3, bucket = s3_filesystem()
     s3.create_dir(bucket)  # creates the bucket if it does not exist
     return s3, bucket
 
