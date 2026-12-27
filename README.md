@@ -2,7 +2,15 @@
 
 A multi-asset trading and risk workstation, built as a portfolio. One dashboard with sections on a left-hand menu (Markets overview, Rates, Credit, FX, Equities and vol, Commodities, Research lab, Portfolio, Risk), one shared pricing library (`qcore`) and one real-time data platform (Redpanda, KDB-X, Parquet on S3).
 
-> **Status:** Phase 1, milestone 1 (repo skeleton). Nothing below is a measured result yet. See [`PROGRESS.md`](PROGRESS.md).
+**Try it:** [quant-lab-lilac.vercel.app](https://quant-lab-lilac.vercel.app), a recorded copy of 24 hours on the live server (Live/Replay switch at the top right).
+**Watch it:** [77-second walkthrough](docs/media/quant-lab-walkthrough.mp4)
+
+[![Markets overview, live](docs/media/walkthrough-poster.jpg)](docs/media/quant-lab-walkthrough.mp4)
+
+> **Status:** Phase 1 complete (data platform and dashboard shell), deployed and measured on a
+> 12-vCPU server: exchange-to-kdb latency p95 about 0.7 s at a typical 160 messages a second.
+> See [`results/phase-1/m8-server.md`](results/phase-1/m8-server.md) and [`PROGRESS.md`](PROGRESS.md).
+> Phases 2 to 5 (rates, credit, FX, vol, portfolio and risk tools) come next.
 
 - Programme guide: [`docs/programme-guide.md`](docs/programme-guide.md)
 - Phase 1 spec: [`docs/specs/phase-1.md`](docs/specs/phase-1.md)

@@ -1,12 +1,12 @@
 # Progress
 
-Repo: `OlayemiJ26/quant-lab` (public). Last updated: 2026-12-21.
+Repo: `OlayemiJ26/quant-lab` (public). Last updated: 2026-12-27.
 
 ## Phases
 
 | Phase | Scope | Est. part-time weeks | Spec | Build mode | Status |
 | --- | --- | --- | --- | --- | --- |
-| 1 | Data platform and dashboard shell | 5 | [signed off 2026-12-21](docs/specs/phase-1.md) | Hybrid | In progress: milestones 5-7 in review |
+| 1 | Data platform and dashboard shell | 5 | [signed off 2026-12-21](docs/specs/phase-1.md) | Hybrid | Done 2026-12-27: deployed, measured, recorded copy on Vercel |
 | 2 | Rates and FX | 6 | Not started | Not chosen | Not started |
 | 3 | Equities and vol, Credit, Commodities | 8 | Not started | Not chosen | Not started |
 | 4 | Portfolio book and Research lab | 7 | Not started | Not chosen | Not started |
@@ -22,12 +22,12 @@ Hybrid build: **pair-built** = `qcore.data` (schemas, snapshot, calendars, day c
 | --- | --- | --- | --- |
 | 1 | Repo skeleton, Compose stubs, CI, this file | Full | Done: PR #1, CI green (Python, web, images) |
 | 2 | `qcore.data`: schemas, snapshot, calendars, day counts | Pair | Done: PR #2 (Trade, Quote, Bar, DailyObservation, Snapshot, calendars, day counts; 91 tests) |
-| 3 | Streaming: ingest, Redpanda topics, bar builder | Hybrid | Done: PR #3. Live exchange feeds untested until milestone 8 |
+| 3 | Streaming: ingest, Redpanda topics, bar builder | Hybrid | Done: PR #3. Live feeds verified on the server in milestone 8 |
 | 4 | Storage: kdb handler, end-of-day write-down, archiver; rebuild open bars on restart (ADR 0006) | Full | Done: PR #4, CI green including real kdb |
-| 5 | Bulk and daily loaders, scale test | Full | In review: PR #5 (bars match Binance klines; 169m trades at ~893k rows/s) |
-| 6 | API: snapshot, history, health; live and replay | Full | In review: PR #6 (stacked on #5) |
-| 7 | Dashboard shell: menu, top bar, two pages, placeholders | Full | In review: PR #7 (stacked on #6) |
-| 8 | Deploy to Phase A server, recording, replay snapshot | Full | Not started |
+| 5 | Bulk and daily loaders, scale test | Full | Done: PR #5 (bars match Binance klines; 169m trades at ~893k rows/s) |
+| 6 | API: snapshot, history, health; live and replay | Full | Done: merged via PR #9 |
+| 7 | Dashboard shell: menu, top bar, two pages, placeholders | Full | Done: merged via PR #9 |
+| 8 | Deploy to Phase A server, recording, replay snapshot | Full | Done: PRs #10 to #13; live on Vercel as a recorded copy |
 
 ## Open items
 
@@ -76,7 +76,7 @@ See `docs/adr/`. 0001 monorepo and stack; 0002 Redpanda; 0003 KDB-X only in Phas
 - Fixed: the 24h change was blank whenever as-of fell between whole minutes (found on screen).
 - Next: milestone 8, the server (options and costs first), the recording and the replay snapshot.
 
-## Milestone 8: deployment (in progress, 22 Dec 2026)
+## Milestone 8: deployment (done, 27 Dec 2026)
 
 - Server: Hetzner Cloud CPX52 (12 vCPU, 24 GB, 480 GB), Helsinki, Ubuntu 24.04, billed hourly.
   CX53 and CAX41 were out of stock. Connectivity check passed for all 12 outside sources.
@@ -90,4 +90,6 @@ See `docs/adr/`. 0001 monorepo and stack; 0002 Redpanda; 0003 KDB-X only in Phas
   The lost days were rebuilt from the Parquet archive with a new backfill tool
   (`stack.sh backfill`), which is what the archive is for.
 - Tools ready: measure_server.py (results write-up) and export_replay.py (Vercel copy).
-- Still to do: a day of data, measurement, the 60-second recording, replay export, Vercel.
+- Measured over 30 minutes on 27 Dec: results/phase-1/m8-server.md.
+- Recorded 24 hours (97 snapshots) for the static copy on Vercel: quant-lab-lilac.vercel.app.
+- Walkthrough video: docs/media/quant-lab-walkthrough.mp4. Server deleted afterwards.
