@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import contextlib
 import logging
+import threading
 from collections.abc import Iterable, Sequence
 from datetime import date, timedelta
 from typing import Any, Protocol
@@ -205,22 +206,30 @@ class KdbStore:
         self._addr = {"rdb": rdb, "hdb": hdb}
         self._timeout = timeout_s
         self._conns: dict[str, Any] = {}
+        # FastAPI runs each request in its own thread, and a kdb connection carries one
+        # request at a time: two at once mix their messages and break it (seen on the server
+        # as "Bad file descriptor" when the snapshot and live-price polls overlapped).
+        self._locks = {"rdb": threading.Lock(), "hdb": threading.Lock()}
 
-    def _call(self, which: str, fn: str, *args: Any) -> Any:
+    def _connect(self, host: str, port: int) -> Any:
         import pykx as kx
 
-        conn = self._conns.get(which)
+        return kx.SyncQConnection(host, port, timeout=self._timeout)
+
+    def _call(self, which: str, fn: str, *args: Any) -> Any:
         host, port = self._addr[which]
-        try:
-            if conn is None:
-                conn = self._conns[which] = kx.SyncQConnection(host, port, timeout=self._timeout)
-            return conn(fn, *args)
-        except Exception as err:
-            self._conns.pop(which, None)
-            if conn is not None:
-                with contextlib.suppress(Exception):
-                    conn.close()
-            raise StoreUnavailableError(f"kdb {which} at {host}:{port}: {err}") from err
+        with self._locks[which]:
+            conn = self._conns.get(which)
+            try:
+                if conn is None:
+                    conn = self._conns[which] = self._connect(host, port)
+                return conn(fn, *args)
+            except Exception as err:
+                self._conns.pop(which, None)
+                if conn is not None:
+                    with contextlib.suppress(Exception):
+                        conn.close()
+                raise StoreUnavailableError(f"kdb {which} at {host}:{port}: {err}") from err
 
     def _both(self, fn: str, *args: Any) -> list[dict[str, Any]]:
         import pykx as kx

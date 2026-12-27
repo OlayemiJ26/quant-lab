@@ -229,3 +229,36 @@ def test_quote_rows_with_no_exchange_time() -> None:
         assert q.exchange_ts_ns is None and q.ingest_ts_ns == NOW
     with_time = quote_from_row(Venue.BINANCE, {**row, "exchTime": NOW - Q_EPOCH_OFFSET_NS - S})
     assert with_time.exchange_ts_ns == NOW - S
+
+
+def test_kdb_store_sends_one_request_at_a_time_per_connection() -> None:
+    """Overlapping requests on one kdb connection break it, so calls must not overlap."""
+    import threading
+    import time
+    from concurrent.futures import ThreadPoolExecutor
+
+    from qlab_services.api.store import KdbStore
+
+    class FakeConn:
+        def __init__(self) -> None:
+            self.busy, self.overlaps, self.calls = threading.Lock(), 0, 0
+
+        def __call__(self, *_: object) -> int:
+            if not self.busy.acquire(blocking=False):
+                self.overlaps += 1
+                return 0
+            time.sleep(0.002)
+            self.calls += 1
+            self.busy.release()
+            return 1
+
+    conn = FakeConn()
+
+    class Store(KdbStore):
+        def _connect(self, host: str, port: int) -> FakeConn:
+            return conn
+
+    store = Store(("rdb", 1), ("hdb", 2))
+    with ThreadPoolExecutor(8) as pool:
+        list(pool.map(lambda _: store._call("rdb", "f"), range(40)))
+    assert (conn.overlaps, conn.calls) == (0, 40)
