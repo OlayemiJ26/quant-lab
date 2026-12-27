@@ -11,12 +11,15 @@ as-of once its window has closed, so callers ask for starts below ``as_of - inte
 from __future__ import annotations
 
 import contextlib
+import logging
 from collections.abc import Iterable, Sequence
 from datetime import date, timedelta
 from typing import Any, Protocol
 
-from qcore.data import Bar, BarInterval, DailyObservation, Quote, Venue
+from qcore.data import Bar, BarInterval, DailyObservation, InvalidRecordError, Quote, Venue
 from qlab_services.kdb_handler.columns import Q_EPOCH_OFFSET_NS, Q_NULL
+
+log = logging.getLogger(__name__)
 
 HOUR_NS = 3600 * 10**9
 Q_EPOCH = date(2000, 1, 1)
@@ -149,7 +152,7 @@ _Q_DAILY = """{[hdb;s;d0;d1;p]
 
 _Q_LATEST = """{[v;s]
   $[not `latestQuote in tables[]; ();
-    select sym, time:"j"$time, exchTime:"j"$exchTime, updateId, bid, bidSize, ask, askSize
+    select sym, time:"j"$time, exchTime:0^"j"$exchTime, updateId, bid, bidSize, ask, askSize
       from 0!latestQuote where venue=v, sym in s]}"""
 
 FAR_FUTURE_NS = 4_000_000_000 * 10**9  # year 2096: "no as-of limit"
@@ -170,6 +173,29 @@ def _rows(result: Any) -> list[dict[str, Any]]:
 
 def _ns(q_long: int) -> int:
     return q_long + Q_EPOCH_OFFSET_NS
+
+
+def _optional_ns(value: Any) -> int | None:
+    """A q time that may be missing (Binance quotes never have an exchange time). Queries
+    fill a missing time with 0 in q (``0^``), because the conversion's own null markers vary;
+    0 can never be a real time, so it means None. The null marker is accepted too."""
+    if not isinstance(value, int) or value in (0, Q_NULL):
+        return None
+    return _ns(value)
+
+
+def quote_from_row(venue: Venue, r: dict[str, Any]) -> Quote:
+    return Quote(
+        venue,
+        str(r["sym"]),
+        int(r["updateId"]),
+        float(r["bid"]),
+        float(r["bidSize"]),
+        float(r["ask"]),
+        float(r["askSize"]),
+        _optional_ns(r["exchTime"]),
+        _ns(int(r["time"])),
+    )
 
 
 class KdbStore:
@@ -290,20 +316,14 @@ class KdbStore:
         rows = _rows(
             self._call("rdb", _Q_LATEST, kx.SymbolAtom(venue.value), kx.SymbolVector(list(symbols)))
         )
-        return [
-            Quote(
-                venue,
-                str(r["sym"]),
-                r["updateId"],
-                r["bid"],
-                r["bidSize"],
-                r["ask"],
-                r["askSize"],
-                None if r["exchTime"] == Q_NULL else _ns(r["exchTime"]),
-                _ns(r["time"]),
-            )
-            for r in rows
-        ]
+        out = []
+        for r in rows:
+            try:
+                out.append(quote_from_row(venue, r))
+            except (InvalidRecordError, TypeError, ValueError) as err:
+                # One bad row must not take the whole Live column down.
+                log.warning("skipping latest quote for %s: %s", r.get("sym"), err)
+        return out
 
     def stats(self) -> dict[str, Any]:
         raw = self._call("rdb", "{(.qlab.stats[]),enlist[`latency]!enlist .qlab.latency[]}[]").py()

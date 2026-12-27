@@ -2,7 +2,8 @@
 
 from datetime import UTC, datetime
 
-from qlab_services.kdb_handler.service import rdb_restarted, replay_from_midnight_s
+from qlab_services.bus.topics import BARS_1M, DAILY, TRADES
+from qlab_services.kdb_handler.service import rdb_restarted, replay_from_midnight_s, rewind_plan
 
 NOW = datetime(2026, 12, 22, 19, 40, 30, tzinfo=UTC)
 
@@ -42,3 +43,9 @@ def test_older_rdbs_report_row_counts_as_a_plain_list() -> None:
     assert replay_from_midnight_s({"rows": [0, 0, 0, 0, 0]}, NOW) == 19 * 3600 + 40 * 60 + 30
     assert replay_from_midnight_s({"rows": [0, 12, 0, 0, 0]}, NOW) is None
     assert replay_from_midnight_s({"rows": "[0, 0]"}, NOW) is None  # unreadable: no reload
+
+
+def test_reload_plan_reads_all_daily_prints_and_today_for_the_rest() -> None:
+    plan = rewind_plan(3600.0, [TRADES.name, BARS_1M.name, DAILY.name])
+    assert plan[TRADES.name] == plan[BARS_1M.name] == 3600.0
+    assert plan[DAILY.name] == DAILY.retention_days * 86_400

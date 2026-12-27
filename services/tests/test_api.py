@@ -208,3 +208,24 @@ def test_live_quotes_give_mid_spread_and_age() -> None:
     assert (btc["bid"], btc["ask"], btc["age_ms"]) == (100.0, 100.2, 300)
     assert btc["mid"] == pytest.approx(100.1)
     assert btc["spread_bps"] == pytest.approx(0.2 / 100.1 * 1e4)
+
+
+def test_quote_rows_with_no_exchange_time() -> None:
+    """Binance's best bid/offer has no exchange time: a null that may arrive either way."""
+    from qlab_services.api.store import quote_from_row
+    from qlab_services.kdb_handler.columns import Q_EPOCH_OFFSET_NS, Q_NULL
+
+    row = {
+        "sym": "BTCUSDT",
+        "updateId": 7,
+        "bid": 49728.98,
+        "bidSize": 1.5,
+        "ask": 49728.99,
+        "askSize": 2.0,
+        "time": NOW - Q_EPOCH_OFFSET_NS,
+    }
+    for null in (0, None, Q_NULL):  # 0: what the kdb query sends for a missing time
+        q = quote_from_row(Venue.BINANCE, {**row, "exchTime": null})
+        assert q.exchange_ts_ns is None and q.ingest_ts_ns == NOW
+    with_time = quote_from_row(Venue.BINANCE, {**row, "exchTime": NOW - Q_EPOCH_OFFSET_NS - S})
+    assert with_time.exchange_ts_ns == NOW - S
