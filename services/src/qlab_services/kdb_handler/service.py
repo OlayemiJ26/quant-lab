@@ -53,7 +53,10 @@ class KdbConnection:
         except Exception:
             self.close()
             raise
-        return {str(k): v if isinstance(v, int | float | dict) else str(v) for k, v in raw.items()}
+        return {
+            str(k): v if isinstance(v, int | float | dict | list) else str(v)
+            for k, v in raw.items()
+        }
 
     def close(self) -> None:
         if self._conn is not None:
@@ -67,16 +70,24 @@ def replay_from_midnight_s(stats: dict[str, Any], now: datetime) -> float | None
     """How far back to read Kafka when the RDB is empty: to midnight UTC, so the whole day
     is reloaded after an RDB restart (ADR 0009). None when the RDB already holds rows."""
     rows = stats.get("rows")
-    if not isinstance(rows, dict) or sum(int(n) for n in rows.values()) > 0:
+    # A table-name dictionary from current RDBs; a bare list of counts from older ones.
+    counts = list(rows.values()) if isinstance(rows, dict) else rows
+    if not isinstance(counts, list) or not counts:
+        log.warning("cannot tell whether the RDB is empty (rows=%r); not reloading", rows)
+        return None
+    if sum(int(n) for n in counts) > 0:
         return None
     midnight = now.replace(hour=0, minute=0, second=0, microsecond=0)
     return (now - midnight).total_seconds() + REPLAY_MARGIN_S
 
 
 def rdb_restarted(first: dict[str, Any], current: dict[str, Any]) -> bool:
-    """The RDB records when it started; a different value means it restarted under us."""
+    """The RDB records when it started; a different value means it restarted under us.
+
+    A start time appearing where there was none also counts: the handler may first have
+    talked to an older RDB without the field, or to none at all, during a deploy."""
     a, b = first.get("started"), current.get("started")
-    return a is not None and b is not None and a != b
+    return b is not None and a != b
 
 
 def wait_for_rdb(

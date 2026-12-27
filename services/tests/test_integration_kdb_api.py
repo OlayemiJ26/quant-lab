@@ -5,7 +5,7 @@ import os
 
 os.environ.setdefault("PYKX_UNLICENSED", "true")
 
-from datetime import date
+from datetime import UTC, date, datetime
 
 import pykx as kx
 import pytest
@@ -13,7 +13,7 @@ import pytest
 from qcore.data import Bar, BarInterval, DailyObservation, Quote, Side, Trade, Venue
 from qlab_services.api.store import KdbStore
 from qlab_services.kdb_handler.columns import columns_for
-from qlab_services.kdb_handler.service import KdbConnection
+from qlab_services.kdb_handler.service import KdbConnection, replay_from_midnight_s
 
 HOST = os.environ.get("KDB_HOST_TEST")
 pytestmark = pytest.mark.skipif(not HOST, reason="needs a KDB-X RDB (KDB_HOST_TEST)")
@@ -91,6 +91,11 @@ def test_kdb_store_reads_rdb_then_hdb() -> None:
     check()  # all in the RDB
     stats = store.stats()
     assert isinstance(stats["started"], int) and stats["started"] > 0
+    # The handler's reload check reads these: table names to counts, from the real RDB.
+    assert set(stats["rows"]) == {"trade", "quote", "bar1s", "bar1m", "daily"}
+    handler_view = KdbConnection(HOST, rdb_port).stats(connect=True)
+    assert handler_view["rows"]["bar1m"] == 4
+    assert replay_from_midnight_s(handler_view, datetime.now(UTC)) is None  # not empty
     assert stats["latency"]["count"] >= 1 and stats["latency"]["p95"] > 0
     assert stats["memCap"] == 16 * 1024**3
 
