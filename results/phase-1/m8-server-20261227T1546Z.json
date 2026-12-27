@@ -1,0 +1,67 @@
+{
+  "window": {
+    "start": "2026-12-27T15:46:19.355948+00:00",
+    "end": "2026-12-27T16:16:16.915451+00:00",
+    "minutes": 30.0,
+    "samples": 175,
+    "failed_samples": 4
+  },
+  "machine": {
+    "host": "quant-lab-1",
+    "cpus": 12,
+    "cpu_model": "AMD EPYC-Genoa Processor",
+    "memory_gb": 22.9,
+    "kernel": "6.8.0-155-generic"
+  },
+  "messages_per_s": {
+    "min": 29,
+    "median": 162,
+    "max": 2335,
+    "samples": 171
+  },
+  "exchange_to_kdb_ms": {
+    "note": "per sample: percentiles over the RDB's last 10,000 trades",
+    "p50": {
+      "min": 237.456243,
+      "median": 277.062827,
+      "max": 411.323753,
+      "samples": 171
+    },
+    "p95": {
+      "min": 511.378984,
+      "median": 710.998525,
+      "max": 1937.33074,
+      "samples": 171
+    },
+    "p99": {
+      "min": 591.739824,
+      "median": 958.033974,
+      "max": 2136.33074,
+      "samples": 171
+    }
+  },
+  "max_consumer_lag": {
+    "kdb-handler": 4501,
+    "bar-builder": 1299,
+    "archiver": 424662
+  },
+  "price_age_s": {
+    "min": 2.723880267,
+    "median": 32.519812857,
+    "max": 63.096054201,
+    "samples": 171
+  },
+  "kdb": {
+    "heap_bytes": 2617245696,
+    "cap_bytes": 17179869184,
+    "rows": {
+      "trade": 3577171,
+      "quote": 13691313,
+      "bar1s": 315466,
+      "bar1m": 12631,
+      "daily": 72
+    }
+  },
+  "storage_bytes": 3162254425,
+  "services_healthy_min": 5
+}
