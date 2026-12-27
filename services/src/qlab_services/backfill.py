@@ -159,8 +159,8 @@ def main(argv: list[str] | None = None) -> int:
         for table in tables:
             total += backfill_day(fs, bucket, rdb, hdb, day, table, a.force)
     if total:
-        hdb("{.qlab.reload[]}")
-        days = hdb("{-5#date}").py()
+        hdb(".qlab.reload[]")
+        days = hdb("-5#date").py()
         log.info("HDB reloaded; latest days: %s", ", ".join(str(d) for d in days))
     return 0
 
