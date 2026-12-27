@@ -23,6 +23,8 @@ services:
       - start
       - --mode=dev-container
       - --smp=1
+      - --memory=3G  # without it, dev-container mode takes a large share of RAM
+      - --reserve-memory=0M
       - --kafka-addr=internal://0.0.0.0:9092,external://0.0.0.0:19092
       - --advertise-kafka-addr=internal://redpanda:9092,external://localhost:19092
       - --schema-registry-addr=internal://0.0.0.0:8081,external://0.0.0.0:18081
