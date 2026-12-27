@@ -146,6 +146,7 @@ def test_backfill_writes_a_lost_day_from_the_archive(tmp_path) -> None:
     fs = pafs.LocalFileSystem()
     assert backfill_day(fs, str(tmp_path), rdb, hdb, day, "bar1m", force=False) == 3
     hdb("{.qlab.reload[]}")
+    assert day in hdb("{date}").py(), hdb("{(date;tables[];key `:.)}").py()
     assert backfill_day(fs, str(tmp_path), rdb, hdb, day, "bar1m", force=False) == 0  # skipped
 
     store = KdbStore((HOST, int(os.environ.get("KDB_PORT_TEST", "5010"))), (HOST, hdb_port))

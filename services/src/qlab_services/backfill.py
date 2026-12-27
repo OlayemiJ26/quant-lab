@@ -45,7 +45,8 @@ _Q_WRITE = """{[d;t;c;new]
 # Chunks arrive grouped by symbol, so the parted attribute (fast lookup by sym) holds.
 _Q_FINISH = """{[d;t] p:` sv .Q.par[.qlab.hdbDir;d;t],`; @[p;`sym;`p#]; count get p}"""
 
-_Q_HAS_DAY = """{[d;t] $[t in tables[]; 0<count ?[t;enlist(=;`date;d);0b;()]; 0b]}"""
+# Asked of the RDB: whether the day's folder for the table exists in the HDB on disk.
+_Q_HAS_DAY = """{[d;t] not ()~key ` sv .Q.par[.qlab.hdbDir;d;t],`}"""
 
 
 def bar_columns_from_arrow(t: pa.Table, day: date) -> dict[str, Any]:
@@ -107,7 +108,7 @@ def backfill_day(
     import pykx as kx
 
     qd = kx.toq(day)
-    if not force and bool(hdb(_Q_HAS_DAY, qd, kx.SymbolAtom(table)).py()):
+    if not force and bool(rdb(_Q_HAS_DAY, qd, kx.SymbolAtom(table)).py()):
         log.info("%s %s: already in the HDB, skipped (use --force to rewrite)", day, table)
         return 0
     groups = day_dirs(fs, root, DATASETS[table], day)
