@@ -13,7 +13,7 @@ from typing import Any
 
 from qlab_runtime import HealthServer, HealthState, configure_logging
 from qlab_services.bus.kafka import RecordConsumer
-from qlab_services.bus.topics import ensure_topics
+from qlab_services.bus.topics import DAILY, ensure_topics
 from qlab_services.ingest.pipeline import backoff_delay
 from qlab_services.kdb_handler.batcher import KdbBatcher
 from qlab_services.kdb_handler.columns import TOPIC_TABLE, to_q
@@ -81,6 +81,15 @@ def replay_from_midnight_s(stats: dict[str, Any], now: datetime) -> float | None
     return (now - midnight).total_seconds() + REPLAY_MARGIN_S
 
 
+def rewind_plan(midnight_s: float, topics: list[str]) -> dict[str, float]:
+    """Market data back to midnight; the daily topic back to the start of its retention.
+
+    Daily rows are filed by publication date, and a lost RDB loses every day's prints whose
+    end of day had not run; there are only tens per day, so all of them are read again.
+    Keys (series, date, publication time) make the re-reads harmless."""
+    return {t: (DAILY.retention_days * 86_400 if t == DAILY.name else midnight_s) for t in topics}
+
+
 def rdb_restarted(first: dict[str, Any], current: dict[str, Any]) -> bool:
     """The RDB records when it started; a different value means it restarted under us.
 
@@ -133,7 +142,7 @@ def main() -> None:
         os.environ.get("SCHEMA_REGISTRY_URL", "http://redpanda:8081"),
         group="kdb-handler",
         topic=list(TOPIC_TABLE),
-        rewind_s=rewind_s,
+        rewind_s=None if rewind_s is None else rewind_plan(rewind_s, list(TOPIC_TABLE)),
     )
     batcher = KdbBatcher(kdb.send)
     exit_code = 0

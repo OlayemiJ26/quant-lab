@@ -32,7 +32,11 @@ latestQuote:`sym`venue xkey 0#quote;
 .qlab.saveTable:{[d;t]
   rows:0!value t;                      / "all" is a q keyword, hence "rows"
   keep:rows where not d=.qlab.dayOf[t;rows];
-  t set distinct rows where d=.qlab.dayOf[t;rows];     / distinct drops redelivered rows
+  day:rows where d=.qlab.dayOf[t;rows];
+  / Redelivered trades would inflate volumes, so trades are de-duplicated. Quotes are not:
+  / distinct on a full day of quotes needs several copies in memory, and a repeated quote
+  / changes nothing a reader uses. Keyed tables are unique already.
+  t set $[t=`trade; distinct day; day];
   n:count value t;
   if[n; .Q.dpft[.qlab.hdbDir;d;$[t=`daily;`series;`sym];t]];
   t set $[t in .qlab.keyed; .qlab.keys[t] xkey keep; keep];
@@ -41,9 +45,20 @@ latestQuote:`sym`venue xkey 0#quote;
 .qlab.eod:{[d]
   saved:.qlab.tables!.qlab.saveTable[d] each .qlab.tables;
   -1 "eod ",string[d],": saved ",.Q.s1 saved;
+  .Q.gc[];                              / give the freed day back to the system
   @[{h:hopen x; h(`.qlab.reload;::); hclose h}; .qlab.hdbPort; {-1 "hdb reload failed: ",x}];
-  .qlab.today:.z.d;
+  .qlab.today:d+1;                      / one day at a time, so a day missed is caught up
   saved}
+
+/ A failed end of day (out of memory, disk) is logged and retried every 10 minutes; the
+/ day stays in memory meanwhile. Seen on the first server run, when it failed silently.
+.qlab.eodRetryAt:0Np;
+.qlab.tryEod:{
+  if[.z.d<=.qlab.today; :()];
+  if[not null[.qlab.eodRetryAt] or .z.p>=.qlab.eodRetryAt; :()];
+  @[{.qlab.eod x; .qlab.eodRetryAt:0Np}; .qlab.today;
+    {-1 "eod ",string[.qlab.today]," FAILED: ",x,"; retrying in 10 minutes";
+     .qlab.eodRetryAt:.z.p+0D00:10}]}
 
 / Exchange time to arrival in kdb for the last 10,000 trades, in ns, for the p95 target.
 / Arrival is when .qlab.upd runs, so it includes Kafka and the handler's batching.
@@ -57,6 +72,6 @@ latestQuote:`sym`venue xkey 0#quote;
   .qlab.tables!count each value each .qlab.tables; .Q.w[]`used; .Q.w[]`heap; 16*1024*1024*1024;
   "j"$.qlab.started)}
 
-.z.ts:{if[.z.d>.qlab.today; .qlab.eod .qlab.today]};
+.z.ts:{.qlab.tryEod[]};
 \t 1000
 -1 "rdb ready, today ",string .qlab.today;

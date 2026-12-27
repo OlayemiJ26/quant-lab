@@ -5,7 +5,7 @@ import os
 
 os.environ.setdefault("PYKX_UNLICENSED", "true")
 
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 
 import pykx as kx
 import pytest
@@ -104,4 +104,16 @@ def test_kdb_store_reads_rdb_then_hdb() -> None:
         assert saved["bar1m"] == 4 and saved["daily"] == 2
         assert q("count bar1m").py() == 0
     check()  # now all in the HDB
+
+    with kx.SyncQConnection(HOST, rdb_port) as q:
+        # End of day moves one day at a time, so a day the RDB fell behind on is not skipped.
+        assert q(".qlab.today:2026.12.20; .qlab.eod 2026.12.20; .qlab.today").py() == date(
+            2026, 12, 21
+        )
+        # A failing end of day is caught, logged and scheduled for a retry.
+        q(".qlab.today:.z.d-1; .qlab.eodRetryAt:0Np; saved:.qlab.eod; .qlab.eod:{'boom}")
+        q(".qlab.tryEod[]")
+        assert q("not null .qlab.eodRetryAt").py() is True
+        assert q(".qlab.today").py() == date.today() - timedelta(days=1)
+        q(".qlab.eod:saved; .qlab.eodRetryAt:0Np; .qlab.today:.z.d")
     store.close()

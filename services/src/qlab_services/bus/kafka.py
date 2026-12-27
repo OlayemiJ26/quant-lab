@@ -89,8 +89,9 @@ class RecordConsumer:
 
     Args:
         rewind_s: If set, each partition assigned to this consumer starts from the first
-            message at or after ``now - rewind_s`` instead of the committed offset. The bar
-            builder uses this to rebuild the windows it lost in a restart (ADR 0006).
+            message at or after ``now - rewind_s`` instead of the committed offset; a dict
+            gives seconds per topic. The bar builder uses this to rebuild the windows it lost
+            in a restart (ADR 0006), the kdb handler to reload the RDB (ADR 0009).
     """
 
     def __init__(
@@ -99,7 +100,7 @@ class RecordConsumer:
         registry_url: str,
         group: str,
         topic: str | list[str],
-        rewind_s: float | None = None,
+        rewind_s: float | dict[str, float] | None = None,
     ) -> None:
         topic_list = [topic] if isinstance(topic, str) else list(topic)
         registry = SchemaRegistryClient({"url": registry_url})
@@ -122,15 +123,22 @@ class RecordConsumer:
     def _on_assign(self, consumer: Consumer, partitions: list[TopicPartition]) -> None:
         if self._rewind_s is None:
             return
-        since_ms = int((time.time() - self._rewind_s) * 1000)
+        rewind = self._rewind_s
+        now = time.time()
+
+        def since_ms(topic: str) -> int:
+            back = rewind.get(topic, 0.0) if isinstance(rewind, dict) else rewind
+            return int((now - back) * 1000)
+
         found = consumer.offsets_for_times(
-            [TopicPartition(p.topic, p.partition, since_ms) for p in partitions], timeout=10
+            [TopicPartition(p.topic, p.partition, since_ms(p.topic)) for p in partitions],
+            timeout=10,
         )
         # No message since then: offset < 0, so fall back to the committed offset.
         consumer.assign(
             [f if f.offset >= 0 else TopicPartition(f.topic, f.partition) for f in found]
         )
-        log.info("rewound partitions by %.0f s", self._rewind_s)
+        log.info("rewound partitions: %s", self._rewind_s)
 
     def poll(self, timeout_s: float) -> tuple[Record, Message] | None:
         msg = self._consumer.poll(timeout_s)

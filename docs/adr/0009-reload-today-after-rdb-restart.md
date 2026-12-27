@@ -27,3 +27,16 @@ This is the job a kdb tickerplant log does in a classic setup; here Kafka is tha
 - Kafka retention must cover a full day for every topic. It does (days, not hours).
 - Bars that started before midnight but were published just after it may land in the RDB
   again. End of day files rows by their own time, so they go to the right day.
+
+## Update, 27 December 2026: memory, end of day and daily prints
+The first days on the server showed the reload alone was not enough:
+- The kernel killed kdb (25 Dec, 11.5 GB) and Redpanda (26 Dec, 12 GB) for lack of memory.
+  Redpanda ran without a memory limit; it is now capped at 3 GB.
+- End of day failed under that pressure, silently, and the next save jumped to the current
+  date, so 24 and 26 December never reached the HDB. End of day is now caught, logged and
+  retried every 10 minutes, advances one day at a time, de-duplicates trades only (a full
+  day of quotes through `distinct` needed several copies in memory) and frees memory after.
+- Daily prints published on lost days never came back, because the reload read only today.
+  The reload now reads the whole daily topic (90 days, tens of rows a day).
+Market data for the missing days is still in Kafka (bars 30 days) and in the Parquet
+archive; rebuilding those HDB days is a separate task.

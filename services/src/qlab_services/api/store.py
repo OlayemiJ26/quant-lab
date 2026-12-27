@@ -11,12 +11,15 @@ as-of once its window has closed, so callers ask for starts below ``as_of - inte
 from __future__ import annotations
 
 import contextlib
+import logging
 from collections.abc import Iterable, Sequence
 from datetime import date, timedelta
 from typing import Any, Protocol
 
-from qcore.data import Bar, BarInterval, DailyObservation, Quote, Venue
+from qcore.data import Bar, BarInterval, DailyObservation, InvalidRecordError, Quote, Venue
 from qlab_services.kdb_handler.columns import Q_EPOCH_OFFSET_NS, Q_NULL
+
+log = logging.getLogger(__name__)
 
 HOUR_NS = 3600 * 10**9
 Q_EPOCH = date(2000, 1, 1)
@@ -290,20 +293,26 @@ class KdbStore:
         rows = _rows(
             self._call("rdb", _Q_LATEST, kx.SymbolAtom(venue.value), kx.SymbolVector(list(symbols)))
         )
-        return [
-            Quote(
-                venue,
-                str(r["sym"]),
-                r["updateId"],
-                r["bid"],
-                r["bidSize"],
-                r["ask"],
-                r["askSize"],
-                None if r["exchTime"] == Q_NULL else _ns(r["exchTime"]),
-                _ns(r["time"]),
-            )
-            for r in rows
-        ]
+        out = []
+        for r in rows:
+            try:
+                out.append(
+                    Quote(
+                        venue,
+                        str(r["sym"]),
+                        int(r["updateId"]),
+                        float(r["bid"]),
+                        float(r["bidSize"]),
+                        float(r["ask"]),
+                        float(r["askSize"]),
+                        None if r["exchTime"] == Q_NULL else _ns(int(r["exchTime"])),
+                        _ns(int(r["time"])),
+                    )
+                )
+            except (InvalidRecordError, TypeError, ValueError) as err:
+                # One bad row must not take the whole Live column down.
+                log.warning("skipping latest quote for %s: %s", r.get("sym"), err)
+        return out
 
     def stats(self) -> dict[str, Any]:
         raw = self._call("rdb", "{(.qlab.stats[]),enlist[`latency]!enlist .qlab.latency[]}[]").py()
