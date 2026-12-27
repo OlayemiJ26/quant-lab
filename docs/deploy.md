@@ -42,6 +42,19 @@ ssh -L 3000:localhost:3000 quant@<server-ip>    # then open http://localhost:300
 | Web step, only once agreed | TCP 443 (HTTPS), plus TCP 80 for the certificate check |
 Kafka, kdb, S3 and the API are never opened to the internet.
 
+## If kdb lost a day
+
+kdb saves a day to disk at midnight UTC. If it crashes before then, that day's bars are
+still in the Parquet archive on S3, and can be written back to kdb's disk:
+
+```bash
+infra/server/stack.sh backfill 2026-12-24 2026-12-26
+```
+
+It rebuilds 1-minute and 1-second bars (`--tables bar1m` for 1-minute only), skips days
+already on disk (`--force` rewrites them), and leaves today's data in memory alone. Raw
+trades and quotes are not rebuilt: the dashboard reads history from bars.
+
 ## 5. Measure (after the stack has run for a while)
 ```
 python3 tools/measure_server.py --minutes 30

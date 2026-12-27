@@ -118,3 +118,37 @@ def test_kdb_store_reads_rdb_then_hdb() -> None:
         assert q(".qlab.today").py() == date.today() - timedelta(days=1)
         q(".qlab.eod:saved; .qlab.eodRetryAt:0Np; .qlab.today:.z.d")
     store.close()
+
+
+def test_backfill_writes_a_lost_day_from_the_archive(tmp_path) -> None:
+    """A day missing from kdb, rebuilt from archived Parquet, reads back like any other."""
+    import pyarrow.fs as pafs
+    import pyarrow.parquet as pq
+
+    from qlab_services.archiver.layout import DATASET, file_name, partition_dir, to_table
+    from qlab_services.backfill import backfill_day
+    from qlab_services.bus.topics import BARS_1M
+
+    assert HOST
+    t0 = 1_765_789_200 * S  # 2025-12-15 09:00 UTC, a day no other test writes
+    day = date(2025, 12, 15)
+    eth = [bar("ETHUSDT", t0, 5.0)]
+    btc = [bar("BTCUSDT", t0, 10.0), bar("BTCUSDT", t0 + MIN, 11.0)]
+    redelivered = [bar("BTCUSDT", t0 + MIN, 11.0)]  # Kafka sent this bar twice
+    for i, rows in enumerate([eth, btc, redelivered]):
+        d = tmp_path / partition_dir(DATASET[BARS_1M.name], rows[0])
+        d.mkdir(parents=True, exist_ok=True)
+        pq.write_table(to_table("bars", rows), d / file_name(0, i))
+
+    rdb = kx.SyncQConnection(HOST, int(os.environ.get("KDB_PORT_TEST", "5010")))
+    hdb_port = int(os.environ.get("KDB_HDB_PORT_TEST", "5012"))
+    hdb = kx.SyncQConnection(HOST, hdb_port)
+    fs = pafs.LocalFileSystem()
+    assert backfill_day(fs, str(tmp_path), rdb, hdb, day, "bar1m", force=False) == 3
+    hdb(".qlab.reload[]")
+    assert day in hdb("date").py()
+    assert backfill_day(fs, str(tmp_path), rdb, hdb, day, "bar1m", force=False) == 0  # skipped
+
+    store = KdbStore((HOST, int(os.environ.get("KDB_PORT_TEST", "5010"))), (HOST, hdb_port))
+    got = store.bars(Venue.BINANCE, ["BTCUSDT", "ETHUSDT"], BarInterval.M1, t0, t0 + HOUR)
+    assert sorted(got, key=lambda b: (b.symbol, b.start_ns)) == btc + eth
