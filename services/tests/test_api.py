@@ -224,7 +224,7 @@ def test_quote_rows_with_no_exchange_time() -> None:
         "askSize": 2.0,
         "time": NOW - Q_EPOCH_OFFSET_NS,
     }
-    for null in (None, Q_NULL):
+    for null in (0, None, Q_NULL):  # 0: what the kdb query sends for a missing time
         q = quote_from_row(Venue.BINANCE, {**row, "exchTime": null})
         assert q.exchange_ts_ns is None and q.ingest_ts_ns == NOW
     with_time = quote_from_row(Venue.BINANCE, {**row, "exchTime": NOW - Q_EPOCH_OFFSET_NS - S})

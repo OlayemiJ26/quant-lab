@@ -152,7 +152,7 @@ _Q_DAILY = """{[hdb;s;d0;d1;p]
 
 _Q_LATEST = """{[v;s]
   $[not `latestQuote in tables[]; ();
-    select sym, time:"j"$time, exchTime:"j"$exchTime, updateId, bid, bidSize, ask, askSize
+    select sym, time:"j"$time, exchTime:0^"j"$exchTime, updateId, bid, bidSize, ask, askSize
       from 0!latestQuote where venue=v, sym in s]}"""
 
 FAR_FUTURE_NS = 4_000_000_000 * 10**9  # year 2096: "no as-of limit"
@@ -176,11 +176,12 @@ def _ns(q_long: int) -> int:
 
 
 def _optional_ns(value: Any) -> int | None:
-    """A q time sent as a long that may be null. Depending on the conversion a null arrives
-    as kdb's own marker (the smallest long) or as None; Binance quotes always have it null."""
-    if value is None or value == Q_NULL:
+    """A q time that may be missing (Binance quotes never have an exchange time). Queries
+    fill a missing time with 0 in q (``0^``), because the conversion's own null markers vary;
+    0 can never be a real time, so it means None. The null marker is accepted too."""
+    if not isinstance(value, int) or value in (0, Q_NULL):
         return None
-    return _ns(int(value))
+    return _ns(value)
 
 
 def quote_from_row(venue: Venue, r: dict[str, Any]) -> Quote:
