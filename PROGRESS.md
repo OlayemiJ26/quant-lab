@@ -92,4 +92,4 @@ See `docs/adr/`. 0001 monorepo and stack; 0002 Redpanda; 0003 KDB-X only in Phas
 - Tools ready: measure_server.py (results write-up) and export_replay.py (Vercel copy).
 - Measured over 30 minutes on 27 Dec: results/phase-1/m8-server.md.
 - Recorded 24 hours (97 snapshots) for the static copy on Vercel: quant-lab-lilac.vercel.app.
-- Walkthrough video: docs/media/quant-lab-walkthrough.mp4. Server deleted afterwards.
+- Walkthrough video: quant-lab-lilac.vercel.app/media/quant-lab-walkthrough.mp4. Server deleted afterwards.
