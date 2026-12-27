@@ -175,6 +175,28 @@ def _ns(q_long: int) -> int:
     return q_long + Q_EPOCH_OFFSET_NS
 
 
+def _optional_ns(value: Any) -> int | None:
+    """A q time sent as a long that may be null. Depending on the conversion a null arrives
+    as kdb's own marker (the smallest long) or as None; Binance quotes always have it null."""
+    if value is None or value == Q_NULL:
+        return None
+    return _ns(int(value))
+
+
+def quote_from_row(venue: Venue, r: dict[str, Any]) -> Quote:
+    return Quote(
+        venue,
+        str(r["sym"]),
+        int(r["updateId"]),
+        float(r["bid"]),
+        float(r["bidSize"]),
+        float(r["ask"]),
+        float(r["askSize"]),
+        _optional_ns(r["exchTime"]),
+        _ns(int(r["time"])),
+    )
+
+
 class KdbStore:
     """Reads the RDB (today) and the HDB (earlier days) over IPC."""
 
@@ -296,19 +318,7 @@ class KdbStore:
         out = []
         for r in rows:
             try:
-                out.append(
-                    Quote(
-                        venue,
-                        str(r["sym"]),
-                        int(r["updateId"]),
-                        float(r["bid"]),
-                        float(r["bidSize"]),
-                        float(r["ask"]),
-                        float(r["askSize"]),
-                        None if r["exchTime"] == Q_NULL else _ns(int(r["exchTime"])),
-                        _ns(int(r["time"])),
-                    )
-                )
+                out.append(quote_from_row(venue, r))
             except (InvalidRecordError, TypeError, ValueError) as err:
                 # One bad row must not take the whole Live column down.
                 log.warning("skipping latest quote for %s: %s", r.get("sym"), err)
