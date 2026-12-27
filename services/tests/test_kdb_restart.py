@@ -35,3 +35,10 @@ def test_a_start_time_appearing_counts_as_a_restart() -> None:
     assert rdb_restarted(old_rdb, {"started": 200})
     assert rdb_restarted({}, {"started": 200})  # RDB unreachable at start, then up
     assert not rdb_restarted(old_rdb, {"rows": {"trade": 9}})
+
+
+def test_older_rdbs_report_row_counts_as_a_plain_list() -> None:
+    # What the server's RDB actually sent: no table names, just counts.
+    assert replay_from_midnight_s({"rows": [0, 0, 0, 0, 0]}, NOW) == 19 * 3600 + 40 * 60 + 30
+    assert replay_from_midnight_s({"rows": [0, 12, 0, 0, 0]}, NOW) is None
+    assert replay_from_midnight_s({"rows": "[0, 0]"}, NOW) is None  # unreadable: no reload

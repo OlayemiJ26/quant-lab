@@ -54,7 +54,7 @@ latestQuote:`sym`venue xkey 0#quote;
 
 / For the Data and ops page: rows held, memory used, and the 16 GB community cap.
 .qlab.stats:{`today`rows`memUsed`memHeap`memCap`started!(.qlab.today;
-  count each value each .qlab.tables; .Q.w[]`used; .Q.w[]`heap; 16*1024*1024*1024;
+  .qlab.tables!count each value each .qlab.tables; .Q.w[]`used; .Q.w[]`heap; 16*1024*1024*1024;
   "j"$.qlab.started)}
 
 .z.ts:{if[.z.d>.qlab.today; .qlab.eod .qlab.today]};
