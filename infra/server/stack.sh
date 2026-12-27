@@ -5,6 +5,7 @@
 #   infra/server/stack.sh logs api  follow one service's log (Ctrl+C to stop following)
 #   infra/server/stack.sh restart kdb-rdb   restart one service
 #   infra/server/stack.sh reload-today      refill kdb with today's data from Kafka
+#   infra/server/stack.sh backfill 2026-12-24 2026-12-26   rebuild lost days of bars in kdb
 #   infra/server/stack.sh down      stop everything (data is kept)
 #   infra/server/stack.sh check     .env has the keys needed (prints names, never values)
 set -euo pipefail
@@ -26,10 +27,13 @@ case "${1:-ps}" in
     "${compose[@]}" start kdb-handler
     echo "kdb-handler is reloading today; check with:"
     echo "  docker logs quant-lab-kdb-handler-1 2>&1 | grep -E 'reloading|rewound'" ;;
+  backfill)
+    # Reads the archived bars from S3 and writes those days to kdb's disk (HDB).
+    shift; "${compose[@]}" exec -T api python -m qlab_services.backfill "$@" ;;
   down)  "${compose[@]}" down ;;
   check)
     for k in KDB_LICENSE_B64 FRED_API_KEY S3_ACCESS_KEY S3_SECRET_KEY STREAM_PAIRS COINBASE_PRODUCTS; do
       if grep -qE "^${k}=[^[:space:]#]+" .env; then echo "  set      $k"; else echo "  MISSING  $k"; fi
     done ;;
-  *) echo "usage: $0 up|ps|logs [service]|restart service|reload-today|down|check"; exit 1 ;;
+  *) echo "usage: $0 up|ps|logs [service]|restart service|reload-today|backfill day...|down|check"; exit 1 ;;
 esac

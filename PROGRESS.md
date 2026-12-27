@@ -85,5 +85,9 @@ See `docs/adr/`. 0001 monorepo and stack; 0002 Redpanda; 0003 KDB-X only in Phas
 - First live run found a bug: the kdb handler never subscribed to md.daily.v1, so rates and FX
   stayed empty. Fixed, with a test that every kdb table has a topic feeding it.
 - Added a Live mid-price column (latest best bid/offer, 1.5 s refresh, live mode only).
+- Out-of-memory kills on 25 and 26 Dec lost those days from kdb before they reached disk.
+  Fixed by capping Redpanda's memory and hardening end of day (retry, one day at a time).
+  The lost days were rebuilt from the Parquet archive with a new backfill tool
+  (`stack.sh backfill`), which is what the archive is for.
 - Tools ready: measure_server.py (results write-up) and export_replay.py (Vercel copy).
 - Still to do: a day of data, measurement, the 60-second recording, replay export, Vercel.
