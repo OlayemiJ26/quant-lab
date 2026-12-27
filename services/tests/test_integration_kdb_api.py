@@ -78,9 +78,10 @@ def test_kdb_store_reads_rdb_then_hdb() -> None:
         assert every == obs
         assert store.daily(["SONIA"], date(2025, 12, 1), date(2025, 12, 31), T1) == obs[:1]
 
+    # The latest BTC quote has no exchange time, like every real Binance quote.
     quotes = [
-        Quote(Venue.BINANCE, "BTCUSDT", 1, 10.0, 1.0, 10.2, 1.0, None, T1),
-        Quote(Venue.BINANCE, "BTCUSDT", 2, 10.1, 1.0, 10.3, 1.0, T1, T1 + S),
+        Quote(Venue.BINANCE, "BTCUSDT", 1, 10.0, 1.0, 10.2, 1.0, T1, T1),
+        Quote(Venue.BINANCE, "BTCUSDT", 2, 10.1, 1.0, 10.3, 1.0, None, T1 + S),
         Quote(Venue.BINANCE, "ETHUSDT", 5, 5.0, 1.0, 5.1, 1.0, T1, T1),
     ]
     feed.send("quote", columns_for("quote", quotes[:1]))
