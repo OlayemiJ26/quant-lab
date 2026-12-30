@@ -3,14 +3,21 @@ name: Capture source samples
 on:
   workflow_dispatch:
   push:
-    paths: ["tools/capture_samples.sh"]
+    paths: ["tools/capture_samples.sh", "tools/capture_samples_phase2.sh"]
 
 jobs:
   capture:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - name: Print real samples from every source
+      - name: Print real samples from every Phase 1 source
         env:
           FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
         run: tools/capture_samples.sh
+      - name: Save real samples from every Phase 2 source
+        run: tools/capture_samples_phase2.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: samples-phase2
+          path: samples-phase2/
+          retention-days: 7
