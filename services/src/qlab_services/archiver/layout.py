@@ -4,7 +4,9 @@
 
 Raw streams (trades, quotes) are filed by the time we received them, so reading an hour back
 replays it in arrival order; bars are filed by their start time. Daily series go to
-``daily/source=<source>/series=<id>/year=<YYYY>/``. The file name carries the
+``daily/source=<source>/series=<id>/year=<YYYY>/``, bond prices to
+``bonds/source=<source>/year=<YYYY>/`` (hundreds of CUSIPs a day, so not one folder each).
+The file name carries the
 Kafka partition and first offset, so rewriting after a crash overwrites the same file.
 """
 
@@ -16,8 +18,8 @@ from typing import Any
 
 import pyarrow as pa
 
-from qcore.data import Bar, DailyObservation, Quote, Trade
-from qlab_services.bus.topics import BARS_1M, BARS_1S, DAILY, QUOTES, TRADES
+from qcore.data import Bar, BondPrice, DailyObservation, Quote, Trade
+from qlab_services.bus.topics import BARS_1M, BARS_1S, BONDS, DAILY, QUOTES, TRADES
 
 DATASET = {
     TRADES.name: "trades",
@@ -25,6 +27,7 @@ DATASET = {
     BARS_1S.name: "bars_1s",
     BARS_1M.name: "bars_1m",
     DAILY.name: "daily",
+    BONDS.name: "bonds",
 }
 
 TS = pa.timestamp("ns", tz="UTC")
@@ -80,18 +83,34 @@ SCHEMAS = {
             ("published_time", TS),
         ]
     ),
+    "bonds": pa.schema(
+        [
+            ("cusip", pa.string()),
+            ("obs_date", pa.date32()),
+            ("security_type", TEXT),
+            ("coupon", pa.float64()),
+            ("maturity", pa.date32()),
+            ("buy", pa.float64()),
+            ("sell", pa.float64()),
+            ("end_of_day", pa.float64()),
+            ("source", TEXT),
+            ("published_time", TS),
+        ]
+    ),
 }
 
-Archivable = Trade | Quote | Bar | DailyObservation
+Archivable = Trade | Quote | Bar | DailyObservation | BondPrice
 
 
 def file_time_ns(record: Archivable) -> int:
-    if isinstance(record, DailyObservation):
+    if isinstance(record, DailyObservation | BondPrice):
         return record.published_ts_ns
     return record.start_ns if isinstance(record, Bar) else record.ingest_ts_ns
 
 
 def partition_dir(dataset: str, record: Archivable) -> str:
+    if isinstance(record, BondPrice):
+        return f"{dataset}/source={record.source}/year={record.obs_date.year}"
     if isinstance(record, DailyObservation):
         return (
             f"{dataset}/source={record.source}/series={record.series_id}"
@@ -142,6 +161,20 @@ def to_table(dataset: str, rows: Sequence[Any]) -> pa.Table:
             "published_time": [r.published_ts_ns for r in rows],
         }
         schema = SCHEMAS["daily"]
+    elif dataset == "bonds":
+        cols = {
+            "cusip": [r.cusip for r in rows],
+            "obs_date": [r.obs_date for r in rows],
+            "security_type": [r.security_type.value for r in rows],
+            "coupon": [r.coupon for r in rows],
+            "maturity": [r.maturity for r in rows],
+            "buy": [r.buy for r in rows],
+            "sell": [r.sell for r in rows],
+            "end_of_day": [r.end_of_day for r in rows],
+            "source": [r.source for r in rows],
+            "published_time": [r.published_ts_ns for r in rows],
+        }
+        schema = SCHEMAS["bonds"]
     else:
         cols = {
             "start_time": [r.start_ns for r in rows],

@@ -9,7 +9,17 @@ from __future__ import annotations
 from datetime import date
 from typing import Any
 
-from qcore.data import Bar, BarInterval, DailyObservation, Quote, Side, Trade, Venue
+from qcore.data import (
+    Bar,
+    BarInterval,
+    BondPrice,
+    DailyObservation,
+    Quote,
+    SecurityType,
+    Side,
+    Trade,
+    Venue,
+)
 
 TRADE_SCHEMA: dict[str, Any] = {
     "type": "record",
@@ -182,6 +192,59 @@ def daily_from_dict(d: dict[str, Any], _ctx: object = None) -> DailyObservation:
         if isinstance(obs, date)
         else date.fromordinal(date(1970, 1, 1).toordinal() + obs),
         value=d["value"],
+        source=d["source"],
+        published_ts_ns=d["published_ts_ns"],
+    )
+
+
+BOND_SCHEMA: dict[str, Any] = {
+    "type": "record",
+    "name": "BondPrice",
+    "namespace": "quantlab.md.v1",
+    "fields": [
+        {"name": "cusip", "type": "string"},
+        {"name": "obs_date", "type": {"type": "int", "logicalType": "date"}},
+        {"name": "security_type", "type": "string"},
+        {"name": "coupon", "type": "double"},
+        {"name": "maturity", "type": {"type": "int", "logicalType": "date"}},
+        {"name": "buy", "type": ["null", "double"], "default": None},
+        {"name": "sell", "type": "double"},
+        {"name": "end_of_day", "type": "double"},
+        {"name": "source", "type": "string"},
+        {"name": "published_ts_ns", "type": "long"},
+    ],
+}
+
+
+def _avro_date(v: date | int) -> date:
+    return v if isinstance(v, date) else date.fromordinal(date(1970, 1, 1).toordinal() + v)
+
+
+def bond_to_dict(b: BondPrice, _ctx: object = None) -> dict[str, Any]:
+    return {
+        "cusip": b.cusip,
+        "obs_date": b.obs_date,
+        "security_type": b.security_type.value,
+        "coupon": b.coupon,
+        "maturity": b.maturity,
+        "buy": b.buy,
+        "sell": b.sell,
+        "end_of_day": b.end_of_day,
+        "source": b.source,
+        "published_ts_ns": b.published_ts_ns,
+    }
+
+
+def bond_from_dict(d: dict[str, Any], _ctx: object = None) -> BondPrice:
+    return BondPrice(
+        cusip=d["cusip"],
+        obs_date=_avro_date(d["obs_date"]),
+        security_type=SecurityType(d["security_type"]),
+        coupon=d["coupon"],
+        maturity=_avro_date(d["maturity"]),
+        buy=d.get("buy"),
+        sell=d["sell"],
+        end_of_day=d["end_of_day"],
         source=d["source"],
         published_ts_ns=d["published_ts_ns"],
     )

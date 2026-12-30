@@ -14,8 +14,9 @@ from datetime import date, datetime
 
 from qcore.data import DailyObservation
 
-# FRED series id -> our series id. Treasury constant-maturity yields and SOFR, in percent.
-FRED_SERIES = {"DGS2": "UST2Y", "DGS10": "UST10Y", "DGS30": "UST30Y", "SOFR": "SOFR"}
+# FRED series id -> our series id: Treasury constant-maturity yields, in percent. SOFR comes
+# from its administrator, the New York Fed (rates_sources), not FRED's copy of it.
+FRED_SERIES = {"DGS2": "UST2Y", "DGS10": "UST10Y", "DGS30": "UST30Y"}
 # ECB reference rates: units of currency per 1 euro, quoted as EUR<CCY>.
 ECB_CURRENCIES = ("USD", "GBP", "JPY", "CHF")
 # Bank of England database code -> our series id.

@@ -13,7 +13,17 @@ from datetime import date
 import pykx as kx
 import pytest
 
-from qcore.data import Bar, BarInterval, DailyObservation, Quote, Side, Trade, Venue
+from qcore.data import (
+    Bar,
+    BarInterval,
+    BondPrice,
+    DailyObservation,
+    Quote,
+    SecurityType,
+    Side,
+    Trade,
+    Venue,
+)
 from qlab_services.kdb_handler.columns import columns_for
 from qlab_services.kdb_handler.service import KdbConnection
 
@@ -43,6 +53,19 @@ def test_rdb_insert_upsert_eod_and_hdb_reload() -> None:
     first = DailyObservation("SOFR", date(2025, 12, 19), 3.66, "fred", T0)
     revised = DailyObservation("SOFR", date(2025, 12, 19), 3.65, "fred", T0 + 3600 * S)
     rdb.send("daily", columns_for("daily", [first, revised, first]))  # both prints kept, once
+    note = BondPrice(
+        "91282CMM0",
+        date(2025, 12, 19),
+        SecurityType.NOTE,
+        4.25,
+        date(2034, 11, 15),
+        None,
+        99.5,
+        99.6,
+        "fedinvest",
+        T0,
+    )
+    rdb.send("bondPrice", columns_for("bondPrice", [note, note]))  # redelivered: kept once
 
     with kx.SyncQConnection(HOST, int(os.environ.get("KDB_PORT_TEST", "5010"))) as q:
         assert q("count trade").py() == 4
@@ -51,8 +74,19 @@ def test_rdb_insert_upsert_eod_and_hdb_reload() -> None:
         assert q("null exec first exchTime from quote").py() is True
         assert q("exec val from daily where series=`SOFR").py() == [3.66, 3.65]
         assert q("exec first obsDate from daily").py() == date(2025, 12, 19)
+        assert q("count bondPrice").py() == 1
+        assert q("exec first maturity from bondPrice").py() == date(2034, 11, 15)
+        assert q("null exec first buy from bondPrice").py() is True
+        assert q("exec first secType from bondPrice").py() == "note"
         saved = q(".qlab.eod 2025.12.21").py()
-        assert saved == {"trade": 3, "quote": 1, "bar1s": 0, "bar1m": 1, "daily": 2}
+        assert saved == {
+            "trade": 3,
+            "quote": 1,
+            "bar1s": 0,
+            "bar1m": 1,
+            "daily": 2,
+            "bondPrice": 1,
+        }
         assert q("count trade").py() == 0  # the day left memory
 
     with kx.SyncQConnection(HOST, int(os.environ.get("KDB_HDB_PORT_TEST", "5012"))) as h:
@@ -60,4 +94,5 @@ def test_rdb_insert_upsert_eod_and_hdb_reload() -> None:
         # exec with an aggregate is not implemented on date-partitioned tables: use select
         assert h("(select v:sum volume from bar1m where date=2025.12.21)`v").py() == [3.0]
         assert h("count select from daily where date=2025.12.21").py() == 2
+        assert h("exec first eod from bondPrice where date=2025.12.21").py() == 99.6
     rdb.close()

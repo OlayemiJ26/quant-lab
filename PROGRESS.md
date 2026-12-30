@@ -35,15 +35,17 @@ Full build, chosen 2026-12-30. Decisions at sign-off: USD side uses the Treasury
 
 | # | Milestone | Status |
 | --- | --- | --- |
-| 1 | Daily loaders and storage: Treasury, FedInvest, BoE curves, ECB curves and €STR, NY Fed SOFR | In progress |
-| 2 | Curve object and bootstrappers | Not started |
-| 3 | NSS fit, bond pricer, rich and cheap | Not started |
-| 4 | Swap pricer, DV01, key rates, carry and roll-down, butterflies | Not started |
-| 5 | FX forwards, Garman-Kohlhagen, smile, carry | Not started |
+| 1 | Daily loaders and storage: Treasury, FedInvest, BoE curves, ECB curves and €STR, NY Fed SOFR | Done: ADR 0010; history backfill |
+| 2 | Curve object and bootstrappers | Built, in review in PR #16 (checked against QuantLib) |
+| 3 | NSS fit, bond pricer, rich and cheap | Built, in review in PR #16 (checked against QuantLib) |
+| 4 | Swap pricer, DV01, key rates, carry and roll-down, butterflies | Built, in review in PR #16 (checked against QuantLib) |
+| 5 | FX forwards, Garman-Kohlhagen, smile, carry | Built, in review in PR #16 (checked against QuantLib) |
 | 6 | API routers and the Rates and FX pages | Not started |
 | 7 | Validation results, docs, video, Vercel | Not started |
 
 ## Open items
+
+- Bank of England yield curves: permission to show them on the public site (request form at bankofengland.co.uk/legal). Until then UK curves appear only in the live stack and the video.
 
 - [x] KDB-X Community licence: in `.env` and the CI secret `KDB_LICENSE_B64`.
 - [x] FRED API key: in `.env` and the CI secret `FRED_API_KEY`.
@@ -57,7 +59,7 @@ Full build, chosen 2026-12-30. Decisions at sign-off: USD side uses the Treasury
 
 ## Decisions
 
-See `docs/adr/`. 0001 monorepo and stack; 0002 Redpanda; 0003 KDB-X only in Phase 1; 0004 SeaweedFS for S3; 0005 Avro with schema registry; 0006 bar builder delivery and restarts; 0007 storage layout and delivery; 0008 API snapshot and history.
+See `docs/adr/`. 0001 monorepo and stack; 0002 Redpanda; 0003 KDB-X only in Phase 1; 0004 SeaweedFS for S3; 0005 Avro with schema registry; 0006 bar builder delivery and restarts; 0007 storage layout and delivery; 0008 API snapshot and history; 0009 reload today after an RDB restart; 0010 curve points and bond prices.
 
 ## Milestone 5: daily loaders, bulk archive, scale test (22 Dec 2026)
 

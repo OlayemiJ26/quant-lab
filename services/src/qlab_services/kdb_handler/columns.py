@@ -11,8 +11,8 @@ from typing import Any
 
 import numpy as np
 
-from qcore.data import Bar, DailyObservation, Quote, Trade
-from qlab_services.bus.topics import BARS_1M, BARS_1S, DAILY, QUOTES, TRADES
+from qcore.data import Bar, BondPrice, DailyObservation, Quote, Trade
+from qlab_services.bus.topics import BARS_1M, BARS_1S, BONDS, DAILY, QUOTES, TRADES
 
 TOPIC_TABLE = {
     TRADES.name: "trade",
@@ -20,6 +20,7 @@ TOPIC_TABLE = {
     BARS_1S.name: "bar1s",
     BARS_1M.name: "bar1m",
     DAILY.name: "daily",
+    BONDS.name: "bondPrice",
 }
 
 # q timestamps count nanoseconds from 2000-01-01; ours count from 1970-01-01.
@@ -98,7 +99,23 @@ def daily_columns(rows: Sequence[DailyObservation]) -> dict[str, Any]:
     }
 
 
-SYMBOL_COLUMNS = {"sym", "venue", "side", "series", "source"}
+def bond_columns(rows: Sequence[BondPrice]) -> dict[str, Any]:
+    nan = float("nan")
+    return {
+        "cusip": [r.cusip for r in rows],
+        "obsDate": np.array([(r.obs_date - Q_EPOCH_DATE).days for r in rows], dtype="int32"),
+        "published": _times([r.published_ts_ns for r in rows]),
+        "secType": [r.security_type.value for r in rows],
+        "coupon": _f([r.coupon for r in rows]),
+        "maturity": np.array([(r.maturity - Q_EPOCH_DATE).days for r in rows], dtype="int32"),
+        "buy": _f([nan if r.buy is None else r.buy for r in rows]),
+        "sell": _f([r.sell for r in rows]),
+        "eod": _f([r.end_of_day for r in rows]),
+        "source": [r.source for r in rows],
+    }
+
+
+SYMBOL_COLUMNS = {"sym", "venue", "side", "series", "source", "cusip", "secType"}
 
 
 def columns_for(table: str, rows: Sequence[Any]) -> dict[str, Any]:
@@ -108,6 +125,8 @@ def columns_for(table: str, rows: Sequence[Any]) -> dict[str, Any]:
         return quote_columns(rows)
     if table == "daily":
         return daily_columns(rows)
+    if table == "bondPrice":
+        return bond_columns(rows)
     return bar_columns(rows)
 
 

@@ -2,6 +2,7 @@
 
 from qcore.data._checks import InvalidRecordError
 from qcore.data.bars import Bar, BarInterval, InvalidBarError
+from qcore.data.bonds import BondPrice, InvalidBondPriceError, SecurityType
 from qcore.data.daily import DailyObservation, InvalidDailyError
 from qcore.data.daycount import DayCount, year_fraction
 from qcore.data.quotes import InvalidQuoteError, Quote
@@ -11,14 +12,17 @@ from qcore.data.trades import InvalidTradeError, Side, Trade, Venue
 __all__ = [
     "Bar",
     "BarInterval",
+    "BondPrice",
     "DailyObservation",
     "DayCount",
     "InvalidBarError",
+    "InvalidBondPriceError",
     "InvalidDailyError",
     "InvalidQuoteError",
     "InvalidRecordError",
     "InvalidTradeError",
     "Quote",
+    "SecurityType",
     "Side",
     "Snapshot",
     "SnapshotMode",
