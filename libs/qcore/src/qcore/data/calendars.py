@@ -4,8 +4,9 @@ A calendar answers "is this market open on this date?" and moves dates that land
 closed day. Holidays are generated from rules (fixed dates, nth weekdays, Easter) plus a
 short list of one-off changes, so any year works without a hand-typed table.
 
-Calendars here: TARGET (euro area: ECB rates), UK (London: SONIA, gilts) and CRYPTO
-(open every day). US calendars arrive with the rates work in Phase 2.
+Calendars here: TARGET (euro area: ECB rates), UK (London: SONIA, gilts), US_GOVT (the US
+bond market, as SIFMA recommends: Treasuries), US_SOFR (days the New York Fed publishes
+SOFR) and CRYPTO (open every day).
 """
 
 from __future__ import annotations
@@ -102,6 +103,62 @@ def _uk_holidays(year: int) -> frozenset[date]:
     return frozenset((days - removed) | added)
 
 
+def _weekend_moved(day: date, saturday_to_friday: bool = True) -> date | None:
+    """US rule for a fixed-date holiday that falls on a weekend.
+
+    Sunday moves to Monday. Saturday usually moves to Friday; New Year's Day and Veterans
+    Day are not moved back (SIFMA keeps that Friday open).
+    """
+    if day.weekday() == SUN:
+        return day + timedelta(days=1)
+    if day.weekday() == SAT:
+        return day - timedelta(days=1) if saturday_to_friday else None
+    return day
+
+
+# Years when the bond market opens on Good Friday because the monthly jobs report is
+# published that day (SIFMA recommends an early close instead). Past years, plus the future
+# ones QuantLib lists; checked against QuantLib's calendar in the tests.
+_US_GOVT_OPEN_GOOD_FRIDAY = frozenset({2007, 2010, 2012, 2015, 2021, 2023, 2026, 2034, 2037})
+# One-off full closes: national days of mourning (Reagan, G. H. W. Bush) and Hurricane Sandy.
+_US_GOVT_SPECIAL = frozenset({date(2004, 6, 11), date(2012, 10, 30), date(2018, 12, 5)})
+
+
+def _us_govt_rules(year: int, good_friday: bool) -> frozenset[date]:
+    days: set[date | None] = {
+        _weekend_moved(date(year, 1, 1), saturday_to_friday=False),
+        nth_weekday(year, 1, 0, 3),  # Martin Luther King Jr. Day: third Monday
+        nth_weekday(year, 2, 0, 3),  # Washington's Birthday: third Monday
+        nth_weekday(year, 5, 0, -1),  # Memorial Day: last Monday
+        _weekend_moved(date(year, 7, 4)),
+        nth_weekday(year, 9, 0, 1),  # Labor Day: first Monday
+        nth_weekday(year, 10, 0, 2),  # Columbus Day: second Monday
+        _weekend_moved(date(year, 11, 11), saturday_to_friday=False),  # Veterans Day
+        nth_weekday(year, 11, 3, 4),  # Thanksgiving: fourth Thursday
+        _weekend_moved(date(year, 12, 25)),
+    }
+    if year >= 2022:
+        days.add(_weekend_moved(date(year, 6, 19)))  # Juneteenth, a holiday since 2022
+    if good_friday:
+        days.add(easter_sunday(year) - timedelta(days=2))
+    days |= {d for d in _US_GOVT_SPECIAL if d.year == year}
+    # New Year's Day of next year falling on a Saturday is not moved into this year.
+    return frozenset(d for d in days if d is not None and d.year == year)
+
+
+def _us_govt_holidays(year: int) -> frozenset[date]:
+    """US government bond market (SIFMA full closes)."""
+    return _us_govt_rules(year, good_friday=year not in _US_GOVT_OPEN_GOOD_FRIDAY)
+
+
+def _us_sofr_holidays(year: int) -> frozenset[date]:
+    """Days without a SOFR publication: the bond-market closes plus every Good Friday.
+
+    SOFR is not published on Good Friday even when the bond market opens for part of it.
+    """
+    return _us_govt_rules(year, good_friday=True)
+
+
 def _no_holidays(year: int) -> frozenset[date]:
     return frozenset()
 
@@ -166,6 +223,8 @@ class BusinessDayConvention(StrEnum):
 
 TARGET = Calendar("TARGET", frozenset({SAT, SUN}), _target_holidays)
 UK = Calendar("UK", frozenset({SAT, SUN}), _uk_holidays)
+US_GOVT = Calendar("US_GOVT", frozenset({SAT, SUN}), _us_govt_holidays)
+US_SOFR = Calendar("US_SOFR", frozenset({SAT, SUN}), _us_sofr_holidays)
 CRYPTO = Calendar("CRYPTO", frozenset(), _no_holidays)
 # Monday to Friday with no holidays. Used for US series until a US (SIFMA) calendar is added,
 # so a US holiday can show as a day not yet published.

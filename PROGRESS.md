@@ -1,13 +1,13 @@
 # Progress
 
-Repo: `OlayemiJ26/quant-lab` (public). Last updated: 2026-12-27.
+Repo: `OlayemiJ26/quant-lab` (public). Last updated: 2026-12-30.
 
 ## Phases
 
 | Phase | Scope | Est. part-time weeks | Spec | Build mode | Status |
 | --- | --- | --- | --- | --- | --- |
 | 1 | Data platform and dashboard shell | 5 | [signed off 2026-12-21](docs/specs/phase-1.md) | Hybrid | Done 2026-12-27: deployed, measured, recorded copy on Vercel |
-| 2 | Rates and FX | 6 | Not started | Not chosen | Not started |
+| 2 | Rates and FX | 6 | [signed off 2026-12-30](docs/specs/phase-2.md) | Full | In progress: milestone 1 |
 | 3 | Equities and vol, Credit, Commodities | 8 | Not started | Not chosen | Not started |
 | 4 | Portfolio book and Research lab | 7 | Not started | Not chosen | Not started |
 | 5 | Risk (incl. XVA), AI analyst, landing page | 9 | Not started | Not chosen | Not started |
@@ -29,11 +29,25 @@ Hybrid build: **pair-built** = `qcore.data` (schemas, snapshot, calendars, day c
 | 7 | Dashboard shell: menu, top bar, two pages, placeholders | Full | Done: merged via PR #9 |
 | 8 | Deploy to Phase A server, recording, replay snapshot | Full | Done: PRs #10 to #13; live on Vercel as a recorded copy |
 
+## Phase 2 milestones
+
+Full build, chosen 2026-12-30. Decisions at sign-off: USD side uses the Treasury curve plus SOFR fixings, with SONIA swaps as the swap showcase (no free USD swap quotes); FX option vols default to realised vol from ECB fixings, with user-set smile inputs labelled on screen; the Vercel copy is refreshed by an export at the end of the phase.
+
+| # | Milestone | Status |
+| --- | --- | --- |
+| 1 | Daily loaders and storage: Treasury, FedInvest, BoE curves, ECB curves and €STR, NY Fed SOFR | In progress |
+| 2 | Curve object and bootstrappers | Not started |
+| 3 | NSS fit, bond pricer, rich and cheap | Not started |
+| 4 | Swap pricer, DV01, key rates, carry and roll-down, butterflies | Not started |
+| 5 | FX forwards, Garman-Kohlhagen, smile, carry | Not started |
+| 6 | API routers and the Rates and FX pages | Not started |
+| 7 | Validation results, docs, video, Vercel | Not started |
+
 ## Open items
 
 - [x] KDB-X Community licence: in `.env` and the CI secret `KDB_LICENSE_B64`.
-- [ ] FRED API key: in `.env` and the CI secret `FRED_API_KEY`; FRED series are not loaded until it is set.
-- [ ] Phase A server: provider, region (UK/EU) and size, chosen from a cost comparison before milestone 8.
+- [x] FRED API key: in `.env` and the CI secret `FRED_API_KEY`.
+- [x] Phase A server: Hetzner CPX52, Helsinki; used 22-27 Dec 2026, then deleted.
 - [ ] Pin image versions for Redpanda and SeaweedFS after the first pull on the server.
 
 ## Deferred by design
