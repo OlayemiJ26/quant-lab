@@ -34,6 +34,7 @@ from qcore.data import BondPrice, DailyObservation
 from qcore.data.calendars import US_GOVT
 from qlab_services.archiver.layout import partition_dir, to_table
 from qlab_services.loaders import rates_sources as rs
+from qlab_services.loaders import sources as phase1
 from qlab_services.loaders.service import HttpSession
 
 log = logging.getLogger("history")
@@ -107,6 +108,13 @@ def fetch_history(
     def boe() -> None:
         daily.extend(boe_history(session, start, end))
 
+    def fixings() -> None:
+        # Phase 1 sources: ECB euro reference rates (the FX page) and the SONIA fixing.
+        ecb = phase1.ecb_request(start, end)
+        daily.extend(phase1.parse_ecb(session.get(ecb.url, {**rs.UA, **ecb.headers}).decode(), far))
+        boe = phase1.boe_request(start, end)
+        daily.extend(phase1.parse_boe(session.get(boe.url, {**rs.UA, **boe.headers}).decode(), far))
+
     def fedinvest() -> None:
         day = end if US_GOVT.is_business_day(end) else US_GOVT.add_business_days(end, -1)
         for _ in range(bond_days):
@@ -126,6 +134,7 @@ def fetch_history(
         ("ecb", ecb),
         ("nyfed", nyfed),
         ("boe", boe),
+        ("fixings", fixings),
         ("fedinvest", fedinvest),
     ):
         attempt(name, call)
