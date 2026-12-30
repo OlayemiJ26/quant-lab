@@ -19,7 +19,14 @@ bar1m:`sym`venue`time xkey 0#0!bar1s;
 daily:([series:`symbol$(); obsDate:`date$(); published:`timestamp$()] val:`float$();
   source:`symbol$());
 
-.qlab.tables:`trade`quote`bar1s`bar1m`daily;
-.qlab.keyed:`bar1s`bar1m`daily;
-.qlab.keys:`bar1s`bar1m`daily!(`sym`venue`time;`sym`venue`time;`series`obsDate`published);
+/ Treasury prices per day (FedInvest), keyed like daily so a revision keeps the earlier print.
+/ Prices per 100 face, clean; buy is null when the source gives none.
+bondPrice:([cusip:`symbol$(); obsDate:`date$(); published:`timestamp$()] secType:`symbol$();
+  coupon:`float$(); maturity:`date$(); buy:`float$(); sell:`float$(); eod:`float$();
+  source:`symbol$());
+
+.qlab.tables:`trade`quote`bar1s`bar1m`daily`bondPrice;
+.qlab.keyed:`bar1s`bar1m`daily`bondPrice;
+.qlab.keys:`bar1s`bar1m`daily`bondPrice!(`sym`venue`time;`sym`venue`time;`series`obsDate`published;
+  `cusip`obsDate`published);
 .qlab.timeCols:`time`ingestTime`exchTime`published;   / sent as raw longs, cast here

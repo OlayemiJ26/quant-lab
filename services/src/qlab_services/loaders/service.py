@@ -1,21 +1,26 @@
-"""The daily loader service: polls FRED, the ECB and the Bank of England every hour and sends
-new or revised values to md.daily.v1."""
+"""The daily loader service: every hour, polls FRED, the ECB, the Bank of England, US
+Treasury, the New York Fed and TreasuryDirect FedInvest, and sends new or revised values:
+daily series to md.daily.v1 and Treasury prices to md.bond.v1."""
 
 from __future__ import annotations
 
+import http.cookiejar
 import logging
 import os
 import signal
 import threading
 import time
+import urllib.parse
 import urllib.request
 from collections.abc import Callable, Iterable
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 
-from qcore.data import DailyObservation
+from qcore.data import BondPrice, DailyObservation
+from qcore.data.calendars import US_GOVT
 from qlab_runtime import HealthServer, HealthState, configure_logging
 from qlab_services.bus.kafka import RecordConsumer, RecordProducer
-from qlab_services.bus.topics import DAILY, ensure_topics
+from qlab_services.bus.topics import BONDS, DAILY, ensure_topics
+from qlab_services.loaders import rates_sources as rs
 from qlab_services.loaders import sources
 from qlab_services.loaders.tracker import ChangeTracker
 
@@ -24,6 +29,7 @@ log = logging.getLogger("loaders")
 LOOKBACK_DAYS = 10
 POLL_S = 3600
 HTTP_TIMEOUT_S = 90  # the Bank of England can take over 30 s to answer
+BOND_DAYS = 5  # FedInvest business days fetched each run (one request set per day)
 
 
 def fetch(req: sources.Request) -> str:
@@ -31,6 +37,96 @@ def fetch(req: sources.Request) -> str:
         urllib.request.Request(req.url, headers=req.headers), timeout=HTTP_TIMEOUT_S
     ) as resp:
         return str(resp.read().decode())
+
+
+class HttpSession:
+    """urllib with a cookie jar, for sources that need a session (FedInvest)."""
+
+    def __init__(self, timeout_s: float = HTTP_TIMEOUT_S) -> None:
+        jar = http.cookiejar.CookieJar()
+        self._open = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar)).open
+        self._timeout = timeout_s
+
+    def get(self, url: str, headers: dict[str, str] | None = None) -> bytes:
+        req = urllib.request.Request(url, headers=headers or {})
+        with self._open(req, timeout=self._timeout) as resp:
+            return bytes(resp.read())
+
+    def post(self, url: str, data: dict[str, str], headers: dict[str, str] | None = None) -> bytes:
+        body = urllib.parse.urlencode(data).encode()
+        req = urllib.request.Request(url, data=body, headers=headers or {})
+        with self._open(req, timeout=self._timeout) as resp:
+            return bytes(resp.read())
+
+
+def load_rates_once(
+    session: rs.Session,
+    now: datetime,
+    lookback_days: int = LOOKBACK_DAYS,
+    bond_days: int = BOND_DAYS,
+) -> tuple[list[DailyObservation], list[BondPrice], dict[str, str]]:
+    """Fetch the Phase 2 rates sources. One failing source never stops the others."""
+    end = now.date()
+    start = end - timedelta(days=lookback_days)
+    loaded_ns = int(now.timestamp() * 1e9)
+    daily: list[DailyObservation] = []
+    bonds: list[BondPrice] = []
+    errors: dict[str, str] = {}
+
+    def attempt(name: str, call: Callable[[], None]) -> None:
+        try:
+            call()
+        except Exception as err:
+            errors[name] = f"{type(err).__name__}: {err}"
+            log.warning("%s failed: %s", name, err)
+
+    def treasury() -> None:
+        for yyyymm in rs.months_between(start, end):
+            body = session.get(rs.url(rs.TREASURY_XML, yyyymm=yyyymm), rs.UA)
+            daily.extend(o for o in rs.parse_treasury_par(body, loaded_ns) if o.obs_date >= start)
+
+    def ecb() -> None:
+        for template in (rs.ECB_SVENSSON, rs.ECB_ZERO, rs.ECB_ESTR):
+            daily.extend(
+                rs.parse_ecb_curve(
+                    session.get(rs.url(template, start=start, end=end), rs.UA), loaded_ns
+                )
+            )
+
+    def nyfed() -> None:
+        body = session.get(rs.url(rs.NYFED_SOFR, start=start, end=end), rs.UA)
+        daily.extend(rs.parse_nyfed_sofr(body, loaded_ns))
+
+    def boe() -> None:
+        rows = rs.parse_boe_zip(session.get(rs.BOE_LATEST, rs.UA), loaded_ns)
+        daily.extend(o for o in rows if o.obs_date >= start)
+
+    def fedinvest() -> None:
+        for day in recent_business_days(end, bond_days):
+            try:
+                body = rs.fedinvest_csv(session, day)
+            except rs.NoPricesError:
+                continue  # today before FedInvest posts, or a day it did not price
+            bonds.extend(rs.parse_fedinvest(body, day, loaded_ns))
+
+    for name, call in (
+        ("treasury", treasury),
+        ("ecb:curves", ecb),
+        ("nyfed", nyfed),
+        ("boe:curves", boe),
+        ("fedinvest", fedinvest),
+    ):
+        attempt(name, call)
+    return daily, bonds, errors
+
+
+def recent_business_days(end: date, n: int) -> list[date]:
+    """The last ``n`` US bond-market business days up to ``end``, oldest first."""
+    day = end if US_GOVT.is_business_day(end) else US_GOVT.add_business_days(end, -1)
+    out = [day]
+    while len(out) < n:
+        out.append(US_GOVT.add_business_days(out[-1], -1))
+    return sorted(out)
 
 
 def load_once(
@@ -65,10 +161,10 @@ def load_once(
     return out, errors
 
 
-def prime(tracker: ChangeTracker, bootstrap: str, registry: str) -> int:
-    """Read the daily topic from the start so values already sent are not sent again."""
+def prime(tracker: ChangeTracker, bootstrap: str, registry: str, topic: str = DAILY.name) -> int:
+    """Read a topic from the start so values already sent are not sent again."""
     consumer = RecordConsumer(
-        bootstrap, registry, group=f"loaders-prime-{time.time_ns()}", topic=DAILY.name
+        bootstrap, registry, group=f"loaders-prime-{time.time_ns()}", topic=topic
     )
     seen, idle = 0, 0
     while idle < 5:  # five empty polls in a row: caught up
@@ -78,14 +174,14 @@ def prime(tracker: ChangeTracker, bootstrap: str, registry: str) -> int:
             continue
         idle = 0
         record, _ = polled
-        if isinstance(record, DailyObservation):
+        if isinstance(record, DailyObservation | BondPrice):
             tracker.remember(record)
             seen += 1
     consumer.close()
     return seen
 
 
-def rows_by_source(observations: Iterable[DailyObservation]) -> dict[str, int]:
+def rows_by_source(observations: Iterable[DailyObservation | BondPrice]) -> dict[str, int]:
     """For the Data and ops loaders table."""
     out: dict[str, int] = {}
     for o in observations:
@@ -102,18 +198,33 @@ def main() -> None:
     ensure_topics(bootstrap)
     producer = RecordProducer(bootstrap, registry)
     tracker = ChangeTracker()
-    log.info("primed with %d known values", prime(tracker, bootstrap, registry))
+    known = prime(tracker, bootstrap, registry) + prime(tracker, bootstrap, registry, BONDS.name)
+    log.info("primed with %d known values", known)
+    session = HttpSession()
 
     stop = threading.Event()
     for sig in (signal.SIGTERM, signal.SIGINT):
         signal.signal(sig, lambda *_: stop.set())
     while not stop.is_set():
-        observations, errors = load_once(fetch, os.environ.get("FRED_API_KEY"), datetime.now(UTC))
+        now = datetime.now(UTC)
+        observations, errors = load_once(fetch, os.environ.get("FRED_API_KEY"), now)
+        rates, bonds, rate_errors = load_rates_once(session, now)
+        observations += rates
+        errors |= rate_errors
         new = tracker.changed(observations)
+        new_bonds = tracker.changed(bonds)
         for obs in new:
             producer.send(DAILY.name, obs)
+        for bond in new_bonds:
+            producer.send(BONDS.name, bond)
         producer.flush()
-        log.info("loaded %d rows, sent %d new or revised", len(observations), len(new))
+        log.info(
+            "loaded %d rows and %d bond prices, sent %d and %d new or revised",
+            len(observations),
+            len(bonds),
+            len(new),
+            len(new_bonds),
+        )
         run_ns = time.time_ns()
         health.set(
             "ok" if not errors else "degraded",
@@ -121,8 +232,8 @@ def main() -> None:
             errors=errors,
             last_run_ns=run_ns,
             next_run_ns=run_ns + POLL_S * 1_000_000_000,
-            rows_by_source=rows_by_source(observations),
-            new_by_source=rows_by_source(new),
+            rows_by_source=rows_by_source([*observations, *bonds]),
+            new_by_source=rows_by_source([*new, *new_bonds]),
             first_prints=tracker.first_prints,
             revisions=tracker.revisions,
         )

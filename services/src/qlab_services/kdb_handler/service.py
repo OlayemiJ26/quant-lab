@@ -13,7 +13,7 @@ from typing import Any
 
 from qlab_runtime import HealthServer, HealthState, configure_logging
 from qlab_services.bus.kafka import RecordConsumer
-from qlab_services.bus.topics import DAILY, ensure_topics
+from qlab_services.bus.topics import BONDS, DAILY, ensure_topics
 from qlab_services.ingest.pipeline import backoff_delay
 from qlab_services.kdb_handler.batcher import KdbBatcher
 from qlab_services.kdb_handler.columns import TOPIC_TABLE, to_q
@@ -82,12 +82,14 @@ def replay_from_midnight_s(stats: dict[str, Any], now: datetime) -> float | None
 
 
 def rewind_plan(midnight_s: float, topics: list[str]) -> dict[str, float]:
-    """Market data back to midnight; the daily topic back to the start of its retention.
+    """Market data back to midnight; daily series and bond prices back to the start of
+    their retention.
 
-    Daily rows are filed by publication date, and a lost RDB loses every day's prints whose
-    end of day had not run; there are only tens per day, so all of them are read again.
-    Keys (series, date, publication time) make the re-reads harmless."""
-    return {t: (DAILY.retention_days * 86_400 if t == DAILY.name else midnight_s) for t in topics}
+    Those rows are filed by publication date, and a lost RDB loses every day's prints whose
+    end of day had not run; there are hundreds per day at most, so all are read again.
+    Keys (series or CUSIP, date, publication time) make the re-reads harmless."""
+    full = {DAILY.name: DAILY.retention_days, BONDS.name: BONDS.retention_days}
+    return {t: (full[t] * 86_400 if t in full else midnight_s) for t in topics}
 
 
 def rdb_restarted(first: dict[str, Any], current: dict[str, Any]) -> bool:

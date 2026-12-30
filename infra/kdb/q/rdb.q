@@ -20,6 +20,7 @@ latestQuote:`sym`venue xkey 0#quote;
 .qlab.upd:{[t;d]
   d:@[d;.qlab.timeCols inter key d;"p"$];
   if[`obsDate in key d; d[`obsDate]:"d"$d`obsDate];    / days since 2000-01-01
+  if[`maturity in key d; d[`maturity]:"d"$d`maturity];
   $[t in .qlab.keyed; t upsert .qlab.keys[t] xkey flip d; t insert flip d];
   if[t=`trade; .qlab.lat:neg[.qlab.latN] sublist .qlab.lat,"j"$.z.p-d`time];
   if[t=`quote; `latestQuote upsert select by sym, venue from flip d];   / last row of each
@@ -27,8 +28,10 @@ latestQuote:`sym`venue xkey 0#quote;
   count first d}
 
 / Save one table's rows for date d to the HDB, keep the rest in memory. Market data is
-/ filed by its time; daily series by the day they were published.
-.qlab.dayOf:{[t;x]$[t=`daily; `date$x`published; `date$x`time]};
+/ filed by its time; daily series and bond prices by the day they were published.
+.qlab.byPublished:`daily`bondPrice;
+.qlab.partCol:`trade`quote`bar1s`bar1m`daily`bondPrice!`sym`sym`sym`sym`series`cusip;
+.qlab.dayOf:{[t;x]$[t in .qlab.byPublished; `date$x`published; `date$x`time]};
 .qlab.saveTable:{[d;t]
   rows:0!value t;                      / "all" is a q keyword, hence "rows"
   keep:rows where not d=.qlab.dayOf[t;rows];
@@ -38,7 +41,7 @@ latestQuote:`sym`venue xkey 0#quote;
   / changes nothing a reader uses. Keyed tables are unique already.
   t set $[t=`trade; distinct day; day];
   n:count value t;
-  if[n; .Q.dpft[.qlab.hdbDir;d;$[t=`daily;`series;`sym];t]];
+  if[n; .Q.dpft[.qlab.hdbDir;d;.qlab.partCol t;t]];
   t set $[t in .qlab.keyed; .qlab.keys[t] xkey keep; keep];
   n}
 
