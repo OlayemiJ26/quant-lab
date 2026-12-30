@@ -57,11 +57,22 @@ class Tenor:
         return f"{self.n}{self.unit}"
 
 
-def add_months(day: date, months: int) -> date:
-    """``day`` plus ``months`` calendar months, the day clamped to the month's length."""
+def is_month_end(day: date) -> bool:
+    return day.day == _cal.monthrange(day.year, day.month)[1]
+
+
+def add_months(day: date, months: int, end_of_month: bool = False) -> date:
+    """``day`` plus ``months`` calendar months, the day clamped to the month's length.
+
+    With ``end_of_month`` and ``day`` on its month's last day, the result is the last day
+    of its month too: the rule for month-end bonds (30 Nov -> 31 May, not 30 May).
+    """
     y, m = divmod(day.month - 1 + months, 12)
     year, month = day.year + y, m + 1
-    return date(year, month, min(day.day, _cal.monthrange(year, month)[1]))
+    last = _cal.monthrange(year, month)[1]
+    if end_of_month and is_month_end(day):
+        return date(year, month, last)
+    return date(year, month, min(day.day, last))
 
 
 def add_tenor(day: date, tenor: Tenor) -> date:

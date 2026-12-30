@@ -95,3 +95,9 @@ def test_schedule_counts_back_from_the_unadjusted_maturity() -> None:
     assert got[1] == date(2026, 12, 1)
     assert got[-1] == date(2030, 12, 2)
     assert len(got) == 6
+
+
+def test_month_end_rule() -> None:
+    assert add_months(date(2032, 11, 30), -6, end_of_month=True) == date(2032, 5, 31)
+    assert add_months(date(2032, 11, 30), -6) == date(2032, 5, 30)
+    assert add_months(date(2027, 1, 31), 1, end_of_month=True) == date(2027, 2, 28)
