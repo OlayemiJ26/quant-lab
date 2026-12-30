@@ -2,7 +2,8 @@
 
     python3 tools/export_replay.py --hours 24 --every-minutes 15   # on the server
 
-Writes web/public/replay/: one snapshot file per time (the same JSON /v1/snapshot returns
+Writes web/public/replay/: the Rates and FX views per curve and pair (rates/, fx/), one
+snapshot file per time (the same JSON /v1/snapshot returns
 for that as_of), the Data and ops figures at export time, and manifest.json listing them.
 The Vercel build reads these files instead of an API (NEXT_PUBLIC_STATIC=1). Times are
 whole quarter hours at least REPLAY_MIN_AGE (10 minutes) in the past, as the API requires.
@@ -18,6 +19,13 @@ import urllib.request
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
+
+RATES_CURVES = ("UST", "SONIA", "EURAAA")
+FX_PAIRS = ("EURUSD", "GBPUSD", "EURGBP")
+# Built from the Bank of England's yield-curve spreadsheets, which may not be republished
+# without the Bank's permission (data/SOURCES.md): left out of the public copy unless
+# --include-boe is given, once permission is granted.
+BOE_DERIVED = {"SONIA", "GBPUSD", "EURGBP", "swap"}
 
 
 def get(base: str, path: str) -> dict[str, Any]:
@@ -45,6 +53,11 @@ def main() -> None:
     p.add_argument("--hours", type=float, default=24)
     p.add_argument("--every-minutes", type=int, default=15)
     p.add_argument("--out", default="web/public/replay")
+    p.add_argument(
+        "--include-boe",
+        action="store_true",
+        help="also record SONIA, the sterling pairs and the swap pricer",
+    )
     a = p.parse_args()
 
     out = Path(a.out)
@@ -65,6 +78,27 @@ def main() -> None:
             continue
         (out / file_name(iso)).write_text(json.dumps(snap, separators=(",", ":")))
         kept.append(iso)
+    # Rates and FX: each curve and pair once, at the latest recorded time.
+    if kept:
+        last = urllib.parse.quote(kept[-1])
+        for sub, key, names in (("rates", "curve", RATES_CURVES), ("fx", "pair", FX_PAIRS)):
+            (out / sub).mkdir(exist_ok=True)
+            for name in names:
+                if name in BOE_DERIVED and not a.include_boe:
+                    continue
+                try:
+                    body = get(a.api, f"/v1/{sub}?{key}={name}&as_of={last}")
+                except Exception as err:
+                    print(f"  skip {sub} {name}: {err}")
+                    continue
+                (out / sub / f"{name}.json").write_text(json.dumps(body, separators=(",", ":")))
+        try:
+            if not a.include_boe:
+                raise RuntimeError("built from Bank of England data; use --include-boe")
+            swap = get(a.api, f"/v1/rates/swap?as_of={last}")
+            (out / "rates" / "swap.json").write_text(json.dumps(swap, separators=(",", ":")))
+        except Exception as err:
+            print(f"  skip swap: {err}")
     ops = get(a.api, "/v1/ops")
     ops["recorded_at"] = now.isoformat()
     (out / "ops.json").write_text(json.dumps(ops, separators=(",", ":")))

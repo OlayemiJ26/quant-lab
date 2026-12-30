@@ -23,5 +23,11 @@ export function staticUrl(path: string, manifest: Manifest | null): string | nul
     const file = asOf === null ? undefined : manifest.files[asOf];
     return file ? `/replay/${file}` : null;
   }
-  return null; // live quotes and history need the server
+  // Rates and FX: one recorded view per curve and pair, at the latest recorded time. The
+  // pricers need the server; the recording holds their default inputs only.
+  const q = new URLSearchParams(query);
+  if (route === "v1/rates") return `/replay/rates/${q.get("curve") ?? "UST"}.json`;
+  if (route === "v1/rates/swap") return "/replay/rates/swap.json";
+  if (route === "v1/fx") return `/replay/fx/${q.get("pair") ?? "EURUSD"}.json`;
+  return null; // live quotes, history and custom pricer inputs need the server
 }

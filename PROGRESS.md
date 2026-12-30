@@ -7,7 +7,7 @@ Repo: `OlayemiJ26/quant-lab` (public). Last updated: 2026-12-30.
 | Phase | Scope | Est. part-time weeks | Spec | Build mode | Status |
 | --- | --- | --- | --- | --- | --- |
 | 1 | Data platform and dashboard shell | 5 | [signed off 2026-12-21](docs/specs/phase-1.md) | Hybrid | Done 2026-12-27: deployed, measured, recorded copy on Vercel |
-| 2 | Rates and FX | 6 | [signed off 2026-12-30](docs/specs/phase-2.md) | Full | In progress: milestone 1 |
+| 2 | Rates and FX | 6 | [signed off 2026-12-30](docs/specs/phase-2.md) | Full | In progress: milestone 6 |
 | 3 | Equities and vol, Credit, Commodities | 8 | Not started | Not chosen | Not started |
 | 4 | Portfolio book and Research lab | 7 | Not started | Not chosen | Not started |
 | 5 | Risk (incl. XVA), AI analyst, landing page | 9 | Not started | Not chosen | Not started |
@@ -35,12 +35,12 @@ Full build, chosen 2026-12-30. Decisions at sign-off: USD side uses the Treasury
 
 | # | Milestone | Status |
 | --- | --- | --- |
-| 1 | Daily loaders and storage: Treasury, FedInvest, BoE curves, ECB curves and €STR, NY Fed SOFR | Done: ADR 0010; history backfill |
-| 2 | Curve object and bootstrappers | Built, in review in PR #16 (checked against QuantLib) |
-| 3 | NSS fit, bond pricer, rich and cheap | Built, in review in PR #16 (checked against QuantLib) |
-| 4 | Swap pricer, DV01, key rates, carry and roll-down, butterflies | Built, in review in PR #16 (checked against QuantLib) |
-| 5 | FX forwards, Garman-Kohlhagen, smile, carry | Built, in review in PR #16 (checked against QuantLib) |
-| 6 | API routers and the Rates and FX pages | Not started |
+| 1 | Daily loaders and storage: Treasury, FedInvest, BoE curves, ECB curves and €STR, NY Fed SOFR | Done: merged via PR #17 (ADR 0010; history backfill) |
+| 2 | Curve object and bootstrappers | Done: merged via PR #16 (checked against QuantLib) |
+| 3 | NSS fit, bond pricer, rich and cheap | Done: merged via PR #16 (checked against QuantLib) |
+| 4 | Swap pricer, DV01, key rates, carry and roll-down, butterflies | Done: merged via PR #16 (checked against QuantLib) |
+| 5 | FX forwards, Garman-Kohlhagen, smile, carry | Done: merged via PR #16 (checked against QuantLib) |
+| 6 | API routers and the Rates and FX pages | Built: ADR 0011; in review |
 | 7 | Validation results, docs, video, Vercel | Not started |
 
 ## Open items
@@ -59,7 +59,7 @@ Full build, chosen 2026-12-30. Decisions at sign-off: USD side uses the Treasury
 
 ## Decisions
 
-See `docs/adr/`. 0001 monorepo and stack; 0002 Redpanda; 0003 KDB-X only in Phase 1; 0004 SeaweedFS for S3; 0005 Avro with schema registry; 0006 bar builder delivery and restarts; 0007 storage layout and delivery; 0008 API snapshot and history; 0009 reload today after an RDB restart; 0010 curve points and bond prices.
+See `docs/adr/`. 0001 monorepo and stack; 0002 Redpanda; 0003 KDB-X only in Phase 1; 0004 SeaweedFS for S3; 0005 Avro with schema registry; 0006 bar builder delivery and restarts; 0007 storage layout and delivery; 0008 API snapshot and history; 0009 reload today after an RDB restart; 0010 curve points and bond prices; 0011 Rates and FX pages computed on request.
 
 ## Milestone 5: daily loaders, bulk archive, scale test (22 Dec 2026)
 
