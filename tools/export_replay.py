@@ -2,7 +2,8 @@
 
     python3 tools/export_replay.py --hours 24 --every-minutes 15   # on the server
 
-Writes web/public/replay/: the Rates and FX views per curve and pair (rates/, fx/), one
+Writes web/public/replay/: the Rates and FX views per curve and pair (rates/, fx/), the
+Credit and Equities and vol pages at their default inputs (credit/, equities/, vol/), one
 snapshot file per time (the same JSON /v1/snapshot returns
 for that as_of), the Data and ops figures at export time, and manifest.json listing them.
 The Vercel build reads these files instead of an API (NEXT_PUBLIC_STATIC=1). Times are
@@ -71,6 +72,36 @@ def export_rates(api: str, out: Path, as_of: str, include_boe: bool) -> None:
         (out / "rates" / "swap.json").write_text(json.dumps(swap, separators=(",", ":")))
 
 
+PRICER_DEFAULTS = (
+    "style=european&model=bs&method=mc&right=call&expiry=1&barrier_kind=down-and-out"
+    "&fixings=12&paths=100000"
+)
+
+
+def export_phase3(api: str, out: Path, as_of: str) -> None:
+    """Credit, Equities and vol at their default inputs, as of ``as_of``. The equities view
+    holds figures derived from the Ken French files (statistics, growth of 1, correlations),
+    never the files' own returns."""
+    last = urllib.parse.quote(as_of)
+    files = {
+        "credit/view.json": f"/v1/credit?as_of={last}",
+        "equities/1Y.json": f"/v1/equities?window=1Y&as_of={last}",
+        "equities/3Y.json": f"/v1/equities?window=3Y&as_of={last}",
+        "equities/ALL.json": f"/v1/equities?window=ALL&as_of={last}",
+        "vol/surface.json": f"/v1/vol/surface?as_of={last}",
+        "vol/price.json": f"/v1/vol/price?{PRICER_DEFAULTS}&as_of={last}",
+    }
+    for name, path in files.items():
+        try:
+            body = get(api, path)
+        except Exception as err:
+            print(f"  skip {name}: {err}")
+            continue
+        (out / name).parent.mkdir(exist_ok=True)
+        (out / name).write_text(json.dumps(body, separators=(",", ":")))
+        print(f"  {name}")
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--api", default="http://127.0.0.1:8000")
@@ -85,7 +116,8 @@ def main() -> None:
     p.add_argument(
         "--rates-only",
         metavar="AS_OF",
-        help="record only the Rates and FX views as of this ISO time; keep the rest",
+        help="record only the Rates, FX, Credit and Equities views as of this ISO time; "
+        "keep the snapshots",
     )
     a = p.parse_args()
 
@@ -93,6 +125,7 @@ def main() -> None:
     out.mkdir(parents=True, exist_ok=True)
     if a.rates_only:
         export_rates(a.api, out, a.rates_only, a.include_boe)
+        export_phase3(a.api, out, a.rates_only)
         return
     for old in out.glob("snap-*.json"):
         old.unlink()
@@ -113,6 +146,7 @@ def main() -> None:
     # Rates and FX: each curve and pair once, at the latest recorded time.
     if kept:
         export_rates(a.api, out, kept[-1], a.include_boe)
+        export_phase3(a.api, out, kept[-1])
     ops = get(a.api, "/v1/ops")
     ops["recorded_at"] = now.isoformat()
     (out / "ops.json").write_text(json.dumps(ops, separators=(",", ":")))

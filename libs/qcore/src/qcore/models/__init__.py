@@ -1,4 +1,9 @@
-"""Pricing models: Garman-Kohlhagen for FX options, with FX delta and smile conventions."""
+"""Pricing models.
+
+Garman-Kohlhagen for FX options (exported here), with FX delta and smile conventions;
+`qcore.models.black_scholes` for equity options and implied vol; `qcore.models.svi` for raw
+SVI smiles and static-arbitrage checks.
+"""
 
 from qcore.models.garman_kohlhagen import (
     GKInputs,

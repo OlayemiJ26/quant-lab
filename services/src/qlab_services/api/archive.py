@@ -9,6 +9,9 @@ read whole into a ``MemoryStore``.
 
 from __future__ import annotations
 
+import logging
+import threading
+import time
 from pathlib import Path
 
 import pyarrow as pa
@@ -116,3 +119,25 @@ def archive_store(fs: pafs.FileSystem, root: str) -> MemoryStore:
 
 def local_archive_store(folder: str | Path) -> MemoryStore:
     return archive_store(pafs.LocalFileSystem(), str(Path(folder).resolve()))
+
+
+class CachedFacts:
+    """Company facts from the archive, read at most once per ``ttl_s``. If a read fails, the
+    last good list is kept (empty before the first), and the page shows no fundamentals
+    rather than an error."""
+
+    def __init__(self, fs: pafs.FileSystem, root: str, ttl_s: float = 3600.0):
+        self.fs, self.root, self.ttl_s = fs, root, ttl_s
+        self._facts: list[CompanyFact] = []
+        self._at = float("-inf")
+        self._lock = threading.Lock()
+
+    def __call__(self) -> list[CompanyFact]:
+        with self._lock:
+            if time.monotonic() - self._at >= self.ttl_s:
+                try:
+                    self._facts = fact_records(self.fs, self.root)
+                except Exception:
+                    logging.getLogger(__name__).exception("reading company facts failed")
+                self._at = time.monotonic()
+            return self._facts
