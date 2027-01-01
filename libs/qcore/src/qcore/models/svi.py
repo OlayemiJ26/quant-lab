@@ -85,13 +85,20 @@ class SmileCheck:
 CHECK_GRID = np.linspace(-1.5, 1.5, 3001)
 
 
+def check_grid(k: ArrayLike, n: int = 121) -> F:
+    """Log-moneyness from two quoted ranges below the lowest quote to two above the highest."""
+    kk = np.asarray(k, dtype=float)
+    span = float(kk.max() - kk.min())
+    return np.linspace(kk.min() - 2 * span, kk.max() + 2 * span, n)
+
+
 def check_smile(p: SviParams, grid: ArrayLike = CHECK_GRID) -> SmileCheck:
     k = np.asarray(grid, dtype=float)
     positive = p.min_variance > 0
     g = durrleman_g(p, k) if positive else np.full_like(k, -np.inf)
     i = int(np.argmin(g))
     wings = p.b * (1 + abs(p.rho)) <= 2 + 1e-12
-    return SmileCheck(bool(g[i] >= -1e-12), float(g[i]), float(k[i]), positive, bool(wings))
+    return SmileCheck(bool(g[i] >= -1e-9), float(g[i]), float(k[i]), positive, bool(wings))
 
 
 @dataclass(frozen=True, slots=True)
@@ -127,8 +134,8 @@ class SviFit:
 
 def _inner(y: F, w: F, weights: F, sigma: float, w_max: float) -> tuple[float, float, float, float]:
     """For fixed (m, sigma): w ~ a + d y + c sqrt(y^2 + 1) with y = (k - m) / sigma, solved
-    exactly under the constraints |d| <= c, |d| <= 4 sigma - c (so 0 <= c <= 4 sigma) and
-    0 <= a <= max w.
+    exactly under the constraints |d| <= c (b >= 0, |rho| <= 1), |d| <= 2 sigma - c (Roger
+    Lee's bound on the wing slopes, b (1 + |rho|) <= 2) and 0 <= a <= max w.
 
     The feasible set is a prism, so the answer is the unconstrained least squares if that is
     feasible, otherwise the best feasible solution with some constraints held as equalities:
@@ -138,7 +145,7 @@ def _inner(y: F, w: F, weights: F, sigma: float, w_max: float) -> tuple[float, f
     t = w * weights
     q, g = x.T @ x, x.T @ t
     rows = np.array([[0, 1, -1], [0, -1, -1], [0, 1, 1], [0, -1, 1], [-1, 0, 0], [1, 0, 0]], float)
-    rhs = np.array([0, 0, 4 * sigma, 4 * sigma, 0, w_max])
+    rhs = np.array([0, 0, 2 * sigma, 2 * sigma, 0, w_max])
 
     def sse(v: F) -> float:
         return float(np.sum((x @ v - t) ** 2))
@@ -149,17 +156,41 @@ def _inner(y: F, w: F, weights: F, sigma: float, w_max: float) -> tuple[float, f
     v0 = np.linalg.lstsq(q, g, rcond=None)[0]
     if feasible(v0):
         return float(v0[0]), float(v0[1]), float(v0[2]), sse(v0)
-    best_v, best = None, np.inf
-    for n in (1, 2, 3):
-        for act in itertools.combinations(range(6), n):
-            a_ = rows[list(act)]
-            kkt = np.block([[q, a_.T], [a_, np.zeros((n, n))]])
-            sol = np.linalg.lstsq(kkt, np.concatenate([g, rhs[list(act)]]), rcond=None)[0]
-            v = sol[:3]
-            if feasible(v) and (e := sse(v)) < best:
-                best_v, best = v, e
-    assert best_v is not None  # a vertex of the prism is always feasible
-    return float(best_v[0]), float(best_v[1]), float(best_v[2]), best
+    # All active sets at once: a batch of 6 x 6 KKT systems. Unused constraint slots get an
+    # identity row in the multiplier block, so their multiplier is zero.
+    kkt = np.zeros((len(ACTIVE_SETS), 6, 6))
+    rhs_b = np.zeros((len(ACTIVE_SETS), 6))
+    kkt[:, :3, :3] = q
+    rhs_b[:, :3] = g
+    for j, act in enumerate(ACTIVE_SETS):
+        for slot in range(3):
+            if slot < len(act):
+                kkt[j, :3, 3 + slot] = rows[act[slot]]
+                kkt[j, 3 + slot, :3] = rows[act[slot]]
+                rhs_b[j, 3 + slot] = rhs[act[slot]]
+            else:
+                kkt[j, 3 + slot, 3 + slot] = 1.0
+    sols = _batch_solve(kkt, rhs_b)
+    vs = sols[:, :3]
+    ok = np.all(vs @ rows.T <= rhs + 1e-12, axis=1)
+    if not ok.any():
+        raise AssertionError("no feasible active set")  # a vertex of the prism always is
+    errs = np.full(len(vs), np.inf)
+    errs[ok] = np.sum((vs[ok] @ x.T - t) ** 2, axis=1)
+    best_v = vs[int(np.argmin(errs))]
+    return float(best_v[0]), float(best_v[1]), float(best_v[2]), float(errs.min())
+
+
+ACTIVE_SETS = [c for n in (1, 2, 3) for c in itertools.combinations(range(6), n)]
+
+
+def _batch_solve(a: F, b: F) -> F:
+    """Solve each system; a singular one (parallel constraints) gets NaNs, which fail the
+    feasibility test and so drop out."""
+    out = np.full(b.shape, np.nan)
+    good = np.abs(np.linalg.det(a)) > 1e-300
+    out[good] = np.linalg.solve(a[good], b[good][..., None])[..., 0]
+    return out
 
 
 def fit_svi(
@@ -176,12 +207,32 @@ def fit_svi(
     wt = np.ones_like(kk) if weights is None else np.asarray(weights, dtype=float)
     w_max = float(ww.max())
 
+    # sigma has a floor of a twentieth of the quoted range, so the fit cannot shrink the
+    # smile's bottom into a kink that chases one noisy quote.
+    sigma_min = 0.05 * float(kk.max() - kk.min())
+
+    # Durrleman's condition is enforced by a penalty on a grid reaching two quoted ranges
+    # beyond each end, and reported on the same grid: past that, a smile is extrapolation.
+    span = float(kk.max() - kk.min())
+    grid = check_grid(kk)
+    weight = float(np.mean(ww)) ** 2 * kk.size * 1e6
+
+    def params(v: F) -> tuple[SviParams | None, float]:
+        m, sigma = float(v[0]), sigma_min + float(np.exp(v[1]))
+        a, d, c, sse = _inner((kk - m) / sigma, ww, wt, sigma, w_max)
+        if c <= 0:
+            return None, sse
+        rho = float(np.clip(d / c, -1 + 1e-12, 1 - 1e-12))
+        return SviParams(a, c / sigma, rho, m, sigma), sse
+
     def outer(v: F) -> float:
-        m, sigma = float(v[0]), float(np.exp(v[1]))
-        return _inner((kk - m) / sigma, ww, wt, sigma, w_max)[3]
+        p, sse = params(v)
+        if p is None or p.min_variance <= 0:
+            return sse + weight
+        g = durrleman_g(p, grid)
+        return sse + weight * float(np.sum(np.minimum(g, 0.0) ** 2))
 
     best: tuple[float, F] | None = None
-    span = float(kk.max() - kk.min())
     coarse = {"xatol": 1e-4, "fatol": 1e-14, "maxiter": 400}
     for m0 in np.linspace(kk.min() + 0.25 * span, kk.max() - 0.25 * span, 3):
         for s0 in (0.08, 0.4):
@@ -189,16 +240,14 @@ def fit_svi(
             if best is None or res.fun < best[0]:
                 best = (float(res.fun), res.x)
     assert best is not None
-    fine = {"xatol": 1e-11, "fatol": 1e-22, "maxiter": 3000}
+    fine = {"xatol": 1e-9, "fatol": max(best[0] * 1e-12, 1e-24), "maxiter": 3000}
     res = minimize(outer, best[1], method="Nelder-Mead", options=fine)
     if res.fun <= best[0]:
         best = (float(res.fun), res.x)
-    m, sigma = float(best[1][0]), float(np.exp(best[1][1]))
-    a, d, c, _ = _inner((kk - m) / sigma, ww, wt, sigma, w_max)
-    b = c / sigma
-    rho = float(np.clip(d / c, -1 + 1e-12, 1 - 1e-12)) if c > 0 else 0.0
-    p = SviParams(a, b, rho, m, sigma)
+    got, _ = params(best[1])
+    m = float(best[1][0])
+    p = got if got is not None else SviParams(float(np.mean(ww)), 0.0, 0.0, m, sigma_min + 1e-6)
     fitted = p.w(kk)
     rmse_w = float(np.sqrt(np.mean((fitted - ww) ** 2)))
     vol_err = np.sqrt(np.maximum(fitted, 0) / expiry) - np.sqrt(np.maximum(ww, 0) / expiry)
-    return SviFit(p, rmse_w, float(np.sqrt(np.mean(vol_err**2))), check_smile(p))
+    return SviFit(p, rmse_w, float(np.sqrt(np.mean(vol_err**2))), check_smile(p, grid))

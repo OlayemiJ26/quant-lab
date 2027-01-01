@@ -18,6 +18,7 @@ import random
 import time
 from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import uvicorn
 
@@ -193,8 +194,16 @@ if __name__ == "__main__":
     p.add_argument("--port", type=int, default=8000)
     a = p.parse_args()
     rates = None
+    facts = None
     if a.archive:
+        import pyarrow.fs as pafs
+
+        from qlab_services.api.archive import CachedFacts
+
         rates = RatesService(local_archive_store(a.archive))
         rates.warm(time.time_ns())
-    deps = ApiDeps(store=store, overview=OverviewConfig(), ops=ops, synthetic=True, rates=rates)
+        facts = CachedFacts(pafs.LocalFileSystem(), str(Path(a.archive).resolve()))
+    deps = ApiDeps(
+        store=store, overview=OverviewConfig(), ops=ops, synthetic=True, rates=rates, facts=facts
+    )
     uvicorn.run(create_app(deps), host="127.0.0.1", port=a.port)

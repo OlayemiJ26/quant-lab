@@ -149,3 +149,7 @@ a:hover { color: #b5dcff; }
 .sources p { margin: 0 0 4px; line-height: 1.45; }
 .switch.inline { align-self: flex-start; flex: none; }
 .chart-unit { margin: 0 0 2px; }
+/* Heatmap tables (vol surface, correlations): the number is always printed in the cell. */
+.t.heat td { padding: 6px 8px; border-bottom: 1px solid var(--panel); }
+.t.heat tbody tr { cursor: pointer; }
+.t.heat tbody tr.picked th { color: var(--accent); font-weight: 600; }

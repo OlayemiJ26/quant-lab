@@ -29,5 +29,10 @@ export function staticUrl(path: string, manifest: Manifest | null): string | nul
   if (route === "v1/rates") return `/replay/rates/${q.get("curve") ?? "UST"}.json`;
   if (route === "v1/rates/swap") return "/replay/rates/swap.json";
   if (route === "v1/fx") return `/replay/fx/${q.get("pair") ?? "EURUSD"}.json`;
+  // Phase 3: the pages at their default inputs (the pricers need the server).
+  if (route === "v1/credit") return "/replay/credit/view.json";
+  if (route === "v1/equities") return `/replay/equities/${q.get("window") ?? "3Y"}.json`;
+  if (route === "v1/vol/surface") return "/replay/vol/surface.json";
+  if (route === "v1/vol/price") return "/replay/vol/price.json";
   return null; // live quotes, history and custom pricer inputs need the server
 }

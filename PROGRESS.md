@@ -55,7 +55,7 @@ Full build. Spec: [docs/specs/phase-3.md](docs/specs/phase-3.md).
 | 3 | Black-Scholes, implied vol, SVI and the arbitrage checks | Built: Greeks match QuantLib to 1e-10; implied vol round trips to 1e-10; SVI recovers known parameters to 1e-6; the checks catch Vogt's butterfly smile and a crossed calendar; in review |
 | 4 | Heston pricing and calibration; synthetic vol surface | Built: prices within 1.1e-12 of QuantLib's analytic engine out to 20 years; the 1993 form shown failing at long expiries; noise-free calibration recovers the true parameters to 1e-12; in review |
 | 5 | Monte Carlo and finite differences; American, barrier and Asian options | Built: MC within 3 standard errors of closed forms and QuantLib; standard error halves with 4x paths; control variates cut variance 3x (European) and 500x (Asian); CN barriers within 1e-4 of QuantLib's analytic engine; American within 2e-4 of QuantLib FD; in review |
-| 6 | API routes and the Credit and Equities and vol pages | Not started |
+| 6 | API and the Credit and Equities and vol pages | Built: /v1/credit, /v1/credit/cds, /v1/equities, /v1/vol/surface, /v1/vol/price; both pages live on the archive; SVI fit now enforces Lee's wing bound and Durrleman's condition (no flagged smile in 60 days of surfaces); in review |
 | 7 | Validation results, docs, video, recorded copy | Not started |
 
 ## Open items
