@@ -95,10 +95,15 @@ def test_kdb_store_reads_rdb_then_hdb() -> None:
         every = store.daily(["SONIA"], date(2025, 12, 1), date(2025, 12, 31), None)
         assert every == obs
         assert store.daily(["SONIA"], date(2025, 12, 1), date(2025, 12, 31), T1) == obs[:1]
+
         # The Rates page's bond query: everything, then only what was known at T1.
-        assert store.bonds(date(2025, 12, 1), date(2025, 12, 31), None) == bonds
-        assert store.bonds(date(2025, 12, 1), date(2025, 12, 31), T1) == bonds[:1]
-        assert store.bonds(date(2025, 12, 20), date(2025, 12, 31), None) == []
+        # (the other kdb test saves a different note into the same HDB, so keep to this one)
+        def ours(rows: list[BondPrice]) -> list[BondPrice]:
+            return [b for b in rows if b.cusip == "91282CLW9"]
+
+        assert ours(store.bonds(date(2025, 12, 1), date(2025, 12, 31), None)) == bonds
+        assert ours(store.bonds(date(2025, 12, 1), date(2025, 12, 31), T1)) == bonds[:1]
+        assert ours(store.bonds(date(2025, 12, 20), date(2025, 12, 31), None)) == []
 
     # The latest BTC quote has no exchange time, like every real Binance quote.
     quotes = [

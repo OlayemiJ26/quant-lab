@@ -94,5 +94,5 @@ def test_rdb_insert_upsert_eod_and_hdb_reload() -> None:
         # exec with an aggregate is not implemented on date-partitioned tables: use select
         assert h("(select v:sum volume from bar1m where date=2025.12.21)`v").py() == [3.0]
         assert h("count select from daily where date=2025.12.21").py() == 2
-        assert h("exec first eod from bondPrice where date=2025.12.21").py() == 99.6
+        assert h("(select e:first eod from bondPrice where date=2025.12.21)`e").py() == [99.6]
     rdb.close()
