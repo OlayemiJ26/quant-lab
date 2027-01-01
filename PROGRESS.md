@@ -52,7 +52,7 @@ Full build. Spec: [docs/specs/phase-3.md](docs/specs/phase-3.md).
 | --- | --- | --- |
 | 1 | Loaders and storage: Treasury HQM, Ken French factors, SEC EDGAR facts; synthetic CDS quotes | Built: ADR 0012; PR #19 |
 | 2 | Hazard-rate bootstrap and the ISDA CDS engine, against QuantLib | Built: legs, par spread and upfront match IsdaCdsEngine to 1e-15 of notional; bootstrap matches PiecewiseFlatHazardRate to 1e-12; in review |
-| 3 | Black-Scholes, implied vol, SVI and the arbitrage checks | Not started |
+| 3 | Black-Scholes, implied vol, SVI and the arbitrage checks | Built: Greeks match QuantLib to 1e-10; implied vol round trips to 1e-10; SVI recovers known parameters to 1e-6; the checks catch Vogt's butterfly smile and a crossed calendar; in review |
 | 4 | Heston pricing and calibration; the synthetic vol surface | Not started |
 | 5 | Monte Carlo and finite differences; American, barrier and Asian options | Not started |
 | 6 | API routes and the Credit and Equities and vol pages | Not started |
