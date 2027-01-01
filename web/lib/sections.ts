@@ -3,7 +3,7 @@
 export interface Section {
   slug: string;
   name: string;
-  phase: number;
+  phase: number | string;
   summary: string;
 }
 
@@ -13,12 +13,12 @@ export const SECTIONS: Section[] = [
   { slug: "rates", name: "Rates", phase: 2,
     summary: "SOFR, SONIA, Treasury and gilt curves; swap and bond pricing; relative value." },
   { slug: "credit", name: "Credit", phase: 3,
-    summary: "Hazard curves, CDS pricing and index spreads." },
+    summary: "Corporate spread curve, hazard curves and CDS pricing." },
   { slug: "fx", name: "FX", phase: 2,
     summary: "Forwards, options, smiles and carry." },
   { slug: "equities", name: "Equities and vol", phase: 3,
-    summary: "Volatility surfaces and option pricing." },
-  { slug: "commodities", name: "Commodities", phase: 3,
+    summary: "Factor returns, fundamentals, volatility surfaces and option pricing." },
+  { slug: "commodities", name: "Commodities", phase: "3b",
     summary: "Futures curves, roll yield, seasonality and positioning." },
   { slug: "research", name: "Research lab", phase: 4,
     summary: "Signal tests, screens and relative-value ideas sent to the book." },

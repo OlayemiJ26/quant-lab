@@ -10,6 +10,11 @@
     GET /v1/rates/swap                SONIA swap pricer: par rate, PV, DV01, key rates
     GET /v1/fx?pair=EURUSD            FX page for one pair: EURUSD, GBPUSD or EURGBP
     GET /v1/fx/option                 FX option pricer and smile
+    GET /v1/credit                    Credit page: HQM spread curve, synthetic CDS names
+    GET /v1/credit/cds                CDS pricer (ISDA standard model) for a synthetic name
+    GET /v1/equities?window=3Y        Factor returns and company fundamentals
+    GET /v1/vol/surface               Synthetic SYN-IDX surface: SVI, arbitrage checks, Heston
+    GET /v1/vol/price                 Option pricer: analytic, Monte Carlo or finite differences
 
 Live mode uses the current time; replay mode takes ``as_of``. A replay must be at least
 ``REPLAY_MIN_AGE_S`` old so late rows can no longer arrive, which makes it repeatable, and
@@ -33,7 +38,10 @@ from fastapi.responses import JSONResponse
 
 import qcore
 from qcore.data import BarInterval, Venue
+from qcore.data.facts import CompanyFact
 from qcore.markets import Alert, AlertKind
+from qlab_services.api.credit import CreditService
+from qlab_services.api.equities import EquitiesService
 from qlab_services.api.fx import FxService
 from qlab_services.api.overview import (
     OverviewConfig,
@@ -45,6 +53,7 @@ from qlab_services.api.overview import (
 from qlab_services.api.parquet import ParquetHistory
 from qlab_services.api.rates import RatesService
 from qlab_services.api.store import MarketStore, StoreUnavailableError
+from qlab_services.api.vol import VolService
 
 REPLAY_MIN_AGE_S = 600
 REPLAY_CACHE = 64
@@ -63,6 +72,8 @@ class ApiDeps:
     synthetic: bool = False
     # Rates and FX pages; their own store, so development can read the real archive.
     rates: RatesService | None = None
+    # Company filings, read from the Parquet archive (no kdb table: ADR 0012).
+    facts: Callable[[], list[CompanyFact]] | None = None
 
 
 def service_alerts(ops: dict[str, Any]) -> list[dict[str, Any]]:
@@ -253,6 +264,9 @@ def create_app(deps: ApiDeps) -> FastAPI:
         return {"symbol": symbol.upper(), "venue": venue, "bars": [asdict(b) for b in bars]}
 
     fx = None if deps.rates is None else FxService(deps.rates)
+    credit = None if deps.rates is None else CreditService(deps.rates)
+    equities = None if deps.rates is None else EquitiesService(deps.rates.store, deps.facts)
+    vol = VolService()
     views: OrderedDict[tuple[Any, ...], dict[str, Any]] = OrderedDict()
 
     def known_at(as_of: str | None) -> int:
@@ -360,6 +374,68 @@ def create_app(deps: ApiDeps) -> FastAPI:
             ),
         )
 
+    @app.get("/v1/credit")
+    def credit_page(as_of: str | None = None) -> dict[str, Any]:
+        rates_or_503()
+        assert credit is not None
+        return page(("credit",), as_of, credit.view)
+
+    @app.get("/v1/credit/cds")
+    def credit_cds(
+        name: str = "SYN-BBB1",
+        tenor_months: int = Query(60, ge=6, le=120),
+        coupon_bp: float | None = Query(None, ge=0, le=2000, description="omit for the standard"),
+        notional: float = Query(10_000_000, gt=0, le=1e11),
+        side: str = Query("buy", pattern="^(buy|sell)$"),
+        as_of: str | None = None,
+    ) -> dict[str, Any]:
+        rates_or_503()
+        assert credit is not None
+        args = (name.upper(), tenor_months, coupon_bp, notional, side == "buy")
+        return page(("cds", *args), as_of, lambda t: credit.price(t, *args))
+
+    @app.get("/v1/equities")
+    def equities_page(
+        window: str = Query("3Y", pattern="^(1Y|3Y|ALL)$"), as_of: str | None = None
+    ) -> dict[str, Any]:
+        rates_or_503()
+        assert equities is not None
+        return page(("equities", window), as_of, lambda t: equities.view(t, window))
+
+    @app.get("/v1/vol/surface")
+    def vol_surface(as_of: str | None = None) -> dict[str, Any]:
+        return page(("vol",), as_of, vol.surface)
+
+    @app.get("/v1/vol/price")
+    def vol_price(
+        style: str = Query("european", pattern="^(european|american|barrier|asian)$"),
+        model: str = Query("bs", pattern="^(bs|heston)$"),
+        method: str = Query("analytic", pattern="^(analytic|mc|fd)$"),
+        right: str = Query("call", pattern="^(call|put)$"),
+        strike: float | None = Query(None, gt=0),
+        expiry: float = Query(1.0, gt=0, le=5, description="years"),
+        vol_pct: float | None = Query(None, gt=0, le=300),
+        barrier: float | None = Query(None, gt=0),
+        barrier_kind: str = Query("down-and-out", pattern="^(down|up)-and-(out|in)$"),
+        fixings: int = Query(12, ge=2, le=260),
+        paths: int = Query(100_000, ge=1_000, le=400_000),
+        as_of: str | None = None,
+    ) -> dict[str, Any]:
+        args = (
+            style,
+            model,
+            method,
+            right,
+            strike,
+            expiry,
+            vol_pct,
+            barrier,
+            barrier_kind,
+            fixings,
+            paths,
+        )
+        return page(("vol-price", *args), as_of, lambda t: vol.price(t, *args))
+
     @app.get("/v1/ops")
     def ops() -> dict[str, Any]:
         if deps.ops is None:
@@ -408,6 +484,9 @@ def app_from_env() -> FastAPI:
         }
 
     rates = RatesService(kdb)
+    from qlab_services.api.archive import CachedFacts
+
+    facts = CachedFacts(s3, bucket)
     # The bond spread history takes about 15 s to compute once; do it before anyone asks.
     threading.Thread(target=lambda: _warm(rates), name="rates-warm", daemon=True).start()
     return create_app(
@@ -417,6 +496,7 @@ def app_from_env() -> FastAPI:
             history=ParquetHistory(s3, bucket),
             ops=Cached(collect, ttl_s=5),
             rates=rates,
+            facts=facts,
         )
     )
 

@@ -9,8 +9,8 @@ export function generateStaticParams() {
 
 export const dynamicParams = false;
 
-// Sections with their own pages (app/rates, app/fx); the rest are placeholders.
-const BUILT = new Set(["rates", "fx"]);
+// Sections with their own pages (app/rates, app/fx, app/credit, app/equities); the rest are placeholders.
+const BUILT = new Set(["rates", "fx", "credit", "equities"]);
 
 export default async function Placeholder({ params }: { params: Promise<{ section: string }> }) {
   const { section } = await params;
@@ -28,7 +28,8 @@ export default async function Placeholder({ params }: { params: Promise<{ sectio
         <p className="muted small">
           This section is part of the plan in the programme guide and has no screens yet. Today the
           platform serves <Link href="/">Markets overview</Link>, <Link href="/rates">Rates</Link>,{" "}
-          <Link href="/fx">FX</Link> and <Link href="/ops">Data and ops</Link>.
+          <Link href="/credit">Credit</Link>, <Link href="/fx">FX</Link>,{" "}
+          <Link href="/equities">Equities and vol</Link> and <Link href="/ops">Data and ops</Link>.
         </p>
       </section>
     </>
