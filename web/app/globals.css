@@ -118,3 +118,34 @@ a:hover { color: #b5dcff; }
 .switch .recorded select { background: transparent; color: #fff; border: 0; font: inherit;
   font-size: 13px; font-weight: 600; padding: 8px 10px; color-scheme: dark; cursor: pointer; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+/* Phase 2: charts, forms and figures on the Rates and FX pages. */
+.chart { position: relative; }
+.chart svg { width: 100%; height: auto; display: block; overflow: visible; }
+.chart .grid { stroke: var(--line-soft); stroke-width: 1; }
+.chart .zero { stroke: var(--faint); stroke-width: 1; }
+.chart .tick { fill: var(--muted); font-size: 11px; font-family: var(--mono); }
+.chart .end-label { fill: var(--text-2); font-size: 12px; }
+.chart .dot { fill: var(--text); stroke: var(--panel); stroke-width: 2; }
+.chart .ring { stroke: var(--panel); stroke-width: 2; }
+.chart .cross { stroke: var(--faint); stroke-width: 1; stroke-dasharray: 3 3; }
+.tip { position: absolute; top: 8px; transform: translateX(-50%); pointer-events: none; z-index: 2;
+       background: #0b0e13; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px;
+       font-size: 12px; line-height: 1.5; white-space: nowrap; }
+.legend { margin: 4px 0 0; display: flex; align-items: center; gap: 6px; }
+.dot-key { width: 9px; height: 9px; border-radius: 50%; background: var(--text); display: inline-block; }
+.form { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; font-size: 12px; color: var(--muted); }
+.form label { display: flex; flex-direction: column; gap: 4px; }
+.form input, .form select { background: var(--bg); color: var(--text); border: 1px solid var(--line);
+  border-radius: 6px; padding: 6px 8px; font: inherit; font-size: 13px; width: 120px; color-scheme: dark; }
+.form button { background: var(--accent); color: #fff; border: 0; border-radius: 6px; padding: 7px 14px;
+  font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.form button:disabled, .form input:disabled, .form select:disabled { opacity: 0.55; cursor: not-allowed; }
+.figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
+.figures > div { display: flex; flex-direction: column; gap: 4px; }
+.figures .mono { font-size: 17px; }
+.gap-above th, .gap-above td { border-top: 2px solid var(--line); }
+.link { background: none; border: 0; color: var(--up); font: inherit; padding: 0; cursor: pointer; text-decoration: underline; }
+.sources p { margin: 0 0 4px; line-height: 1.45; }
+.switch.inline { align-self: flex-start; flex: none; }
+.chart-unit { margin: 0 0 2px; }

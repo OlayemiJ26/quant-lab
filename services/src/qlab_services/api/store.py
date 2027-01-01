@@ -12,12 +12,22 @@ from __future__ import annotations
 
 import contextlib
 import logging
+import math
 import threading
 from collections.abc import Iterable, Sequence
 from datetime import date, timedelta
 from typing import Any, Protocol
 
-from qcore.data import Bar, BarInterval, DailyObservation, InvalidRecordError, Quote, Venue
+from qcore.data import (
+    Bar,
+    BarInterval,
+    BondPrice,
+    DailyObservation,
+    InvalidRecordError,
+    Quote,
+    SecurityType,
+    Venue,
+)
 from qlab_services.kdb_handler.columns import Q_EPOCH_OFFSET_NS, Q_NULL
 
 log = logging.getLogger(__name__)
@@ -54,6 +64,11 @@ class MarketStore(Protocol):
         """The most recent quote received for each symbol: live mode only, never replayed."""
         ...
 
+    def bonds(self, start: date, end: date, known_at_ns: int | None) -> list[BondPrice]:
+        """Every Treasury price for obs dates in ``[start, end]``, published at or before
+        ``known_at_ns`` when given."""
+        ...
+
 
 def hourly_from_bars(bars: Iterable[Bar]) -> dict[str, list[tuple[int, float]]]:
     """The same aggregation the kdb query does, for stores without one."""
@@ -75,11 +90,13 @@ class MemoryStore:
         bars: Iterable[Bar] = (),
         daily: Iterable[DailyObservation] = (),
         quotes: Iterable[Quote] = (),
+        bonds: Iterable[BondPrice] = (),
     ):
         # Keyed like the kdb tables, so a repeated record replaces itself.
         self._bars = {(b.venue, b.symbol, b.interval, b.start_ns): b for b in bars}
         self._daily = {(d.series_id, d.obs_date, d.published_ts_ns): d for d in daily}
         self._quotes: dict[tuple[Venue, str], Quote] = {}
+        self._bonds = {(b.cusip, b.obs_date, b.published_ts_ns): b for b in bonds}
         for q in quotes:  # the last one received wins, as in the RDB's latestQuote
             self._quotes[(q.venue, q.symbol)] = q
 
@@ -124,6 +141,17 @@ class MemoryStore:
             key=lambda d: (d.series_id, d.obs_date, d.published_ts_ns),
         )
 
+    def bonds(self, start: date, end: date, known_at_ns: int | None) -> list[BondPrice]:
+        return sorted(
+            (
+                b
+                for b in self._bonds.values()
+                if start <= b.obs_date <= end
+                and (known_at_ns is None or b.published_ts_ns <= known_at_ns)
+            ),
+            key=lambda b: (b.obs_date, b.cusip, b.published_ts_ns),
+        )
+
 
 # q functions sent with each call. Times go both ways as raw longs (ns since 2000) and are
 # cast in q, the same rule as the feed handler. The HDB versions put the date constraint
@@ -150,6 +178,14 @@ _Q_DAILY = """{[hdb;s;d0;d1;p]
      r:select from r where published<="p"$p;
      if[count s; r:select from r where series in s];
      select series, obsDate:"j"$obsDate, published:"j"$published, val, source from r]]}"""
+
+_Q_BONDS = """{[hdb;d0;d1;p]
+  $[not `bondPrice in tables[]; ();
+    [r:$[hdb; select from bondPrice where date<="d"$"p"$p, obsDate within "d"$(d0;d1);
+              select from 0!bondPrice where obsDate within "d"$(d0;d1)];
+     r:select from r where published<="p"$p;
+     select cusip, obsDate:"j"$obsDate, published:"j"$published, secType, coupon,
+       maturity:"j"$maturity, buy, sell, eod, source from r]]}"""
 
 _Q_LATEST = """{[v;s]
   $[not `latestQuote in tables[]; ();
@@ -317,6 +353,32 @@ class KdbStore:
                 _ns(r["published"]),
             )
             seen[(obs.series_id, obs.obs_date, obs.published_ts_ns)] = obs
+        return [seen[k] for k in sorted(seen)]
+
+    def bonds(self, start: date, end: date, known_at_ns: int | None) -> list[BondPrice]:
+        as_of = FAR_FUTURE_NS if known_at_ns is None else known_at_ns
+        rows = self._both(
+            _Q_BONDS,
+            (start - Q_EPOCH).days,
+            (end - Q_EPOCH).days,
+            as_of - Q_EPOCH_OFFSET_NS,
+        )
+        seen: dict[tuple[str, date, int], BondPrice] = {}
+        for r in rows:
+            buy = r["buy"]
+            b = BondPrice(
+                cusip=str(r["cusip"]),
+                obs_date=Q_EPOCH + timedelta(days=r["obsDate"]),
+                security_type=SecurityType(str(r["secType"])),
+                coupon=r["coupon"],
+                maturity=Q_EPOCH + timedelta(days=r["maturity"]),
+                buy=None if buy is None or math.isnan(buy) else buy,
+                sell=r["sell"],
+                end_of_day=r["eod"],
+                source=str(r["source"]),
+                published_ts_ns=_ns(r["published"]),
+            )
+            seen[(b.cusip, b.obs_date, b.published_ts_ns)] = b
         return [seen[k] for k in sorted(seen)]
 
     def latest_quotes(self, venue: Venue, symbols: Sequence[str]) -> list[Quote]:

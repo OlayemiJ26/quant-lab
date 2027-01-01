@@ -6,6 +6,10 @@
     GET /v1/history/daily             daily series, every print or as known at a time
     GET /v1/history/trades/hourly     hourly bars computed from the Parquet trade archive
     GET /v1/ops                       Data and ops: health, lag, kdb memory, storage
+    GET /v1/rates?curve=UST           Rates page for one curve: UST, SONIA or EURAAA
+    GET /v1/rates/swap                SONIA swap pricer: par rate, PV, DV01, key rates
+    GET /v1/fx?pair=EURUSD            FX page for one pair: EURUSD, GBPUSD or EURGBP
+    GET /v1/fx/option                 FX option pricer and smile
 
 Live mode uses the current time; replay mode takes ``as_of``. A replay must be at least
 ``REPLAY_MIN_AGE_S`` old so late rows can no longer arrive, which makes it repeatable, and
@@ -14,7 +18,9 @@ replay answers are cached.
 
 from __future__ import annotations
 
+import logging
 import os
+import threading
 import time
 from collections import OrderedDict
 from collections.abc import Callable
@@ -28,6 +34,7 @@ from fastapi.responses import JSONResponse
 import qcore
 from qcore.data import BarInterval, Venue
 from qcore.markets import Alert, AlertKind
+from qlab_services.api.fx import FxService
 from qlab_services.api.overview import (
     OverviewConfig,
     build_overview,
@@ -36,6 +43,7 @@ from qlab_services.api.overview import (
     parse_date,
 )
 from qlab_services.api.parquet import ParquetHistory
+from qlab_services.api.rates import RatesService
 from qlab_services.api.store import MarketStore, StoreUnavailableError
 
 REPLAY_MIN_AGE_S = 600
@@ -53,6 +61,8 @@ class ApiDeps:
     clock_ns: Callable[[], int] = time.time_ns
     # Set only by tools/dev_api.py: every snapshot then says its data is made up.
     synthetic: bool = False
+    # Rates and FX pages; their own store, so development can read the real archive.
+    rates: RatesService | None = None
 
 
 def service_alerts(ops: dict[str, Any]) -> list[dict[str, Any]]:
@@ -242,6 +252,114 @@ def create_app(deps: ApiDeps) -> FastAPI:
             raise HTTPException(400, str(err)) from err
         return {"symbol": symbol.upper(), "venue": venue, "bars": [asdict(b) for b in bars]}
 
+    fx = None if deps.rates is None else FxService(deps.rates)
+    views: OrderedDict[tuple[Any, ...], dict[str, Any]] = OrderedDict()
+
+    def known_at(as_of: str | None) -> int:
+        """Now for live; for a replay, an as-of at least REPLAY_MIN_AGE_S old."""
+        now = deps.clock_ns()
+        if as_of is None:
+            return now
+        t = as_of_or_400(as_of)
+        if t > now - REPLAY_MIN_AGE_S * 10**9:
+            raise HTTPException(
+                400, f"replay as_of must be at least {REPLAY_MIN_AGE_S // 60} minutes in the past"
+            )
+        return t
+
+    def page(
+        key: tuple[Any, ...], as_of: str | None, make: Callable[[int], dict[str, Any]]
+    ) -> dict[str, Any]:
+        """Replays are cached (their inputs can no longer change); live answers are not."""
+        t = known_at(as_of)
+        cache_key = (*key, t)
+        if as_of is not None and cache_key in views:
+            views.move_to_end(cache_key)
+            return views[cache_key]
+        try:
+            body = make(t)
+        except LookupError as err:
+            raise HTTPException(404, str(err)) from err
+        except ValueError as err:
+            raise HTTPException(400, str(err)) from err
+        body["mode"] = "live" if as_of is None else "replay"
+        body["as_of"] = iso_ns(t)
+        if as_of is not None:
+            views[cache_key] = body
+            if len(views) > REPLAY_CACHE * 4:
+                views.popitem(last=False)
+        return body
+
+    def rates_or_503() -> RatesService:
+        if deps.rates is None:
+            raise HTTPException(503, "rates data is not configured")
+        return deps.rates
+
+    @app.get("/v1/rates")
+    def rates(curve: str = "UST", as_of: str | None = None) -> dict[str, Any]:
+        svc = rates_or_503()
+        return page(("rates", curve.upper()), as_of, lambda t: svc.view(curve.upper(), t))
+
+    @app.get("/v1/rates/swap")
+    def rates_swap(
+        tenor: str = "10Y",
+        notional: float = Query(10_000_000, gt=0, le=1e11),
+        fixed_rate: float | None = Query(None, ge=-5, le=30, description="percent; omit for par"),
+        side: str = Query("pay", pattern="^(pay|receive)$"),
+        as_of: str | None = None,
+    ) -> dict[str, Any]:
+        svc = rates_or_503()
+        rate = None if fixed_rate is None else fixed_rate / 100
+        return page(
+            ("swap", tenor.upper(), notional, rate, side),
+            as_of,
+            lambda t: svc.swap(t, tenor.upper(), notional, rate, side == "pay"),
+        )
+
+    @app.get("/v1/fx")
+    def fx_page(pair: str = "EURUSD", as_of: str | None = None) -> dict[str, Any]:
+        rates_or_503()
+        assert fx is not None
+        return page(("fx", pair.upper()), as_of, lambda t: fx.view(pair.upper(), t))
+
+    @app.get("/v1/fx/option")
+    def fx_option(
+        pair: str = "EURUSD",
+        expiry: str = "3M",
+        kind: str = Query("call", pattern="^(call|put)$"),
+        notional: float = Query(1_000_000, gt=0, le=1e11),
+        strike: float | None = Query(None, gt=0),
+        vol: float | None = Query(None, gt=0, le=200, description="percent; omit to use the smile"),
+        atm: float | None = Query(None, gt=0, le=200, description="percent"),
+        rr25: float | None = Query(None, ge=-50, le=50, description="percent"),
+        bf25: float | None = Query(None, ge=-50, le=50, description="percent"),
+        as_of: str | None = None,
+    ) -> dict[str, Any]:
+        rates_or_503()
+        assert fx is not None
+
+        def pct(x: float | None) -> float | None:
+            return None if x is None else x / 100
+
+        args = (
+            pair.upper(),
+            expiry.upper(),
+            strike,
+            pct(vol),
+            kind,
+            notional,
+            pct(atm),
+            pct(rr25),
+            pct(bf25),
+        )
+        return page(
+            ("option", *args),
+            as_of,
+            lambda t: fx.option(
+                args[0], t, args[1], args[2], args[3], args[4], args[5], args[6], args[7], args[8]
+            ),
+        )
+
     @app.get("/v1/ops")
     def ops() -> dict[str, Any]:
         if deps.ops is None:
@@ -289,11 +407,22 @@ def app_from_env() -> FastAPI:
             "storage": storage(),
         }
 
+    rates = RatesService(kdb)
+    # The bond spread history takes about 15 s to compute once; do it before anyone asks.
+    threading.Thread(target=lambda: _warm(rates), name="rates-warm", daemon=True).start()
     return create_app(
         ApiDeps(
             store=kdb,
             overview=cfg,
             history=ParquetHistory(s3, bucket),
             ops=Cached(collect, ttl_s=5),
+            rates=rates,
         )
     )
+
+
+def _warm(rates: RatesService) -> None:
+    try:
+        rates.warm(time.time_ns())
+    except Exception:  # the page computes on demand instead
+        logging.getLogger(__name__).exception("rates warm-up failed")

@@ -4,10 +4,13 @@ import { notFound } from "next/navigation";
 import { SECTIONS, sectionBySlug } from "@/lib/sections";
 
 export function generateStaticParams() {
-  return SECTIONS.filter((s) => s.slug).map((s) => ({ section: s.slug }));
+  return SECTIONS.filter((s) => s.slug && !BUILT.has(s.slug)).map((s) => ({ section: s.slug }));
 }
 
 export const dynamicParams = false;
+
+// Sections with their own pages (app/rates, app/fx); the rest are placeholders.
+const BUILT = new Set(["rates", "fx"]);
 
 export default async function Placeholder({ params }: { params: Promise<{ section: string }> }) {
   const { section } = await params;
@@ -24,7 +27,8 @@ export default async function Placeholder({ params }: { params: Promise<{ sectio
         <p>{s.summary}</p>
         <p className="muted small">
           This section is part of the plan in the programme guide and has no screens yet. Today the
-          platform serves <Link href="/">Markets overview</Link> and <Link href="/ops">Data and ops</Link>.
+          platform serves <Link href="/">Markets overview</Link>, <Link href="/rates">Rates</Link>,{" "}
+          <Link href="/fx">FX</Link> and <Link href="/ops">Data and ops</Link>.
         </p>
       </section>
     </>

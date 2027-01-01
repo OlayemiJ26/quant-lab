@@ -22,6 +22,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
+import numpy as np
 from scipy.optimize import brentq
 
 from qcore.curves.curve import DiscountCurve
@@ -116,9 +117,16 @@ class FixedRateBond:
     def yield_from_clean(self, clean: float, settle: date) -> float:
         """The yield that gives quoted price ``clean``; solved to 1e-14."""
         target = clean + self.accrued(settle)
-        return float(
-            brentq(lambda y: self.dirty_from_yield(y, settle) - target, -0.5, 2.0, xtol=1e-15)
-        )
+        # The cash flows do not depend on the yield: build them once, not at every step.
+        cfs = self.cashflows(settle)
+        amounts = np.array([cf.amount for cf in cfs])
+        periods = np.array([cf.periods for cf in cfs])
+        f = self.frequency
+
+        def gap(y: float) -> float:
+            return float(np.sum(amounts * (1 + y / f) ** -periods)) - target
+
+        return float(brentq(gap, -0.5, 2.0, xtol=1e-15))
 
     def modified_duration(self, y: float, settle: date) -> float:
         """-(1/P) dP/dy: percentage price change per unit change in yield."""
@@ -150,8 +158,9 @@ class FixedRateBond:
 
         Discount factors from the curve's reference date are rolled forward to settlement.
         """
-        to_settle = curve.df_at(settle)
-        return sum(cf.amount * curve.df_at(cf.date) for cf in self.cashflows(settle)) / to_settle
+        cfs = self.cashflows(settle)
+        dfs = curve.df(np.array([curve.time(cf.date) for cf in cfs]))
+        return float(np.dot([cf.amount for cf in cfs], dfs)) / curve.df_at(settle)
 
     def spread_to_curve_bp(self, clean: float, curve: DiscountCurve, settle: date) -> float:
         """Market yield minus the yield of the curve's price, in bp. Positive = cheap.

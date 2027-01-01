@@ -1,6 +1,11 @@
 """Run the API on made-up data, to work on the dashboard without the stack.
 
     uv run python tools/dev_api.py      # then, in web/: API_URL=http://localhost:8000 npm run dev
+    uv run python tools/dev_api.py --archive data/archive   # Rates and FX from real history
+
+With --archive, the Rates and FX pages read real curves and bond prices from a Parquet
+archive written by the history backfill (qlab_services.loaders.history); crypto stays
+made up. Without it those pages say rates data is not configured.
 
 Prices are random walks and the ops figures are invented. Every snapshot carries
 "synthetic": true and the dashboard shows a banner saying so. Never use this for results.
@@ -178,5 +183,18 @@ class TickingStore(MemoryStore):
 if __name__ == "__main__":
     now = time.time_ns()
     store = TickingStore(bars(now), daily(now))
-    app = create_app(ApiDeps(store=store, overview=OverviewConfig(), ops=ops, synthetic=True))
-    uvicorn.run(app, host="127.0.0.1", port=8000)
+    import argparse
+
+    from qlab_services.api.archive import local_archive_store
+    from qlab_services.api.rates import RatesService
+
+    p = argparse.ArgumentParser()
+    p.add_argument("--archive", help="Parquet archive folder with daily/ and bonds/")
+    p.add_argument("--port", type=int, default=8000)
+    a = p.parse_args()
+    rates = None
+    if a.archive:
+        rates = RatesService(local_archive_store(a.archive))
+        rates.warm(time.time_ns())
+    deps = ApiDeps(store=store, overview=OverviewConfig(), ops=ops, synthetic=True, rates=rates)
+    uvicorn.run(create_app(deps), host="127.0.0.1", port=a.port)
