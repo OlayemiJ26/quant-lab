@@ -30,9 +30,10 @@ from pathlib import Path
 
 import pyarrow.parquet as pq
 
-from qcore.data import BondPrice, DailyObservation
+from qcore.data import BondPrice, CompanyFact, DailyObservation
 from qcore.data.calendars import US_GOVT
 from qlab_services.archiver.layout import partition_dir, to_table
+from qlab_services.loaders import credit_equity_sources as ce
 from qlab_services.loaders import rates_sources as rs
 from qlab_services.loaders import sources as phase1
 from qlab_services.loaders.service import HttpSession
@@ -141,13 +142,64 @@ def fetch_history(
     return stamped(daily), bonds, errors
 
 
-def write_archive(out: Path, daily: list[DailyObservation], bonds: list[BondPrice]) -> list[Path]:
+def fetch_credit_equity_history(
+    session: rs.Session, start: date, end: date, pause_s: float = 0.2
+) -> tuple[list[DailyObservation], list[CompanyFact], dict[str, str]]:
+    """Phase 3 history: Treasury HQM months, Ken French days, SEC EDGAR filings in
+    [start, end]. Each keeps the publication time its parser gives (see
+    credit_equity_sources), not the evening stamp used for the daily rates."""
+    daily: list[DailyObservation] = []
+    facts: list[CompanyFact] = []
+    errors: dict[str, str] = {}
+
+    def attempt(name: str, call: Callable[[], None]) -> None:
+        try:
+            call()
+        except Exception as err:
+            errors[name] = f"{type(err).__name__}: {err}"
+            log.warning("%s failed: %s", name, err)
+
+    def hqm() -> None:
+        first = 2024 - (2024 - start.year + 4) // 5 * 5  # the 5-year files that cover start
+        for y0 in range(first, end.year + 1, 5):
+            url = ce.HQM_SPOT.format(yy0=y0 % 100, yy1=(y0 + 4) % 100)
+            daily.extend(
+                o for o in ce.parse_hqm(session.get(url, rs.UA)) if start <= o.obs_date <= end
+            )
+
+    def french() -> None:
+        for url in (ce.FRENCH_5F, ce.FRENCH_MOM):
+            daily.extend(
+                o for o in ce.parse_french(session.get(url, rs.UA), start) if o.obs_date <= end
+            )
+
+    def edgar() -> None:
+        from qlab_services.loaders.service import edgar_headers
+
+        for ticker, cik in ce.COMPANIES.items():
+            body = session.get(ce.EDGAR_FACTS.format(cik=cik), edgar_headers())
+            facts.extend(f for f in ce.parse_companyfacts(body, ticker, start) if f.filed <= end)
+            time.sleep(pause_s)
+
+    for name, call in (("treasury:hqm", hqm), ("kenfrench", french), ("edgar", edgar)):
+        attempt(name, call)
+    return daily, facts, errors
+
+
+def write_archive(
+    out: Path,
+    daily: list[DailyObservation],
+    bonds: list[BondPrice],
+    facts: list[CompanyFact] | None = None,
+) -> list[Path]:
     """One file per partition folder, named ``history.parquet`` (re-runs overwrite it)."""
     groups: dict[tuple[str, str], list[object]] = defaultdict(list)
     for o in daily:
         groups[("daily", partition_dir("daily", o))].append(o)
     for b in bonds:
         groups[("bonds", partition_dir("bonds", b))].append(b)
+    for f in facts or []:
+        groups[("facts", partition_dir("facts", f))].append(f)
     written = []
     for (dataset, folder), rows in sorted(groups.items()):
         path = out / folder / "history.parquet"
@@ -167,14 +219,34 @@ def main(argv: list[str] | None = None) -> int:
         "--bond-days", type=int, default=60, help="FedInvest business days, newest first"
     )
     p.add_argument("--out", type=Path, default=Path("data/archive"))
+    p.add_argument("--only", choices=("rates", "credit-equity"), help="one set of sources only")
+    p.add_argument(
+        "--credit-equity-start",
+        type=date.fromisoformat,
+        default=date(2020, 1, 1),
+        help="Phase 3 sources go further back, for spread and factor history",
+    )
     a = p.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(message)s")
-    daily, bonds, errors = fetch_history(HttpSession(), a.start, a.end, a.bond_days)
-    files = write_archive(a.out, daily, bonds)
+    session = HttpSession()
+    daily: list[DailyObservation] = []
+    bonds: list[BondPrice] = []
+    facts: list[CompanyFact] = []
+    errors: dict[str, str] = {}
+    if a.only != "credit-equity":
+        daily, bonds, errors = fetch_history(session, a.start, a.end, a.bond_days)
+    if a.only != "rates":
+        more, facts, more_errors = fetch_credit_equity_history(
+            session, a.credit_equity_start, a.end
+        )
+        daily += more
+        errors |= more_errors
+    files = write_archive(a.out, daily, bonds, facts)
     log.info(
-        "%d daily values, %d bond prices, %d files under %s",
+        "%d daily values, %d bond prices, %d company facts, %d files under %s",
         len(daily),
         len(bonds),
+        len(facts),
         len(files),
         a.out,
     )

@@ -18,3 +18,13 @@ Open Government Licence; Binance: public data downloads).
 Bank of England curve workbooks are not here: their terms do not allow republishing without
 permission. `services/tests/boe_synthetic.py` builds a workbook in the same layout from
 made-up numbers instead.
+
+## Phase 3 (captured 2027-01-01)
+
+| File | What |
+| --- | --- |
+| `treasury/hqm_spot_24_28.xls` | Treasury's HQM corporate spot rates, monthly averages, January 2024 to November 2026 |
+| `edgar/aapl_companyfacts_2025_26.json` | Apple's EDGAR company facts, trimmed to the loader's concepts and periods ending from June 2025 |
+
+Ken French files are not here: they are copyrighted. `services/tests/test_credit_equity_sources.py`
+builds one in the same layout from made-up numbers.

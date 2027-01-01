@@ -13,6 +13,7 @@ from qcore.data import (
     Bar,
     BarInterval,
     BondPrice,
+    CompanyFact,
     DailyObservation,
     Quote,
     SecurityType,
@@ -245,6 +246,67 @@ def bond_from_dict(d: dict[str, Any], _ctx: object = None) -> BondPrice:
         buy=d.get("buy"),
         sell=d["sell"],
         end_of_day=d["end_of_day"],
+        source=d["source"],
+        published_ts_ns=d["published_ts_ns"],
+    )
+
+
+FACT_SCHEMA: dict[str, Any] = {
+    "type": "record",
+    "name": "CompanyFact",
+    "namespace": "quantlab.md.v1",
+    "fields": [
+        {"name": "cik", "type": "string"},
+        {"name": "ticker", "type": "string"},
+        {"name": "concept", "type": "string"},
+        {
+            "name": "start",
+            "type": ["null", {"type": "int", "logicalType": "date"}],
+            "default": None,
+        },
+        {"name": "end", "type": {"type": "int", "logicalType": "date"}},
+        {"name": "value", "type": "double"},
+        {"name": "unit", "type": "string"},
+        {"name": "form", "type": "string"},
+        {"name": "filed", "type": {"type": "int", "logicalType": "date"}},
+        {"name": "accession", "type": "string"},
+        {"name": "source", "type": "string"},
+        {"name": "published_ts_ns", "type": "long"},
+    ],
+}
+
+
+def fact_to_dict(f: CompanyFact, _ctx: object = None) -> dict[str, Any]:
+    return {
+        "cik": f.cik,
+        "ticker": f.ticker,
+        "concept": f.concept,
+        "tag": f.tag,
+        "start": f.start,
+        "end": f.end,
+        "value": f.value,
+        "unit": f.unit,
+        "form": f.form,
+        "filed": f.filed,
+        "accession": f.accession,
+        "source": f.source,
+        "published_ts_ns": f.published_ts_ns,
+    }
+
+
+def fact_from_dict(d: dict[str, Any], _ctx: object = None) -> CompanyFact:
+    return CompanyFact(
+        cik=d["cik"],
+        ticker=d["ticker"],
+        concept=d["concept"],
+        tag=d["tag"],
+        start=None if d.get("start") is None else _avro_date(d["start"]),
+        end=_avro_date(d["end"]),
+        value=d["value"],
+        unit=d["unit"],
+        form=d["form"],
+        filed=_avro_date(d["filed"]),
+        accession=d["accession"],
         source=d["source"],
         published_ts_ns=d["published_ts_ns"],
     )

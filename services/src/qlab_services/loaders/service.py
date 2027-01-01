@@ -15,11 +15,12 @@ import urllib.request
 from collections.abc import Callable, Iterable
 from datetime import UTC, date, datetime, timedelta
 
-from qcore.data import BondPrice, DailyObservation
+from qcore.data import BondPrice, CompanyFact, DailyObservation
 from qcore.data.calendars import US_GOVT
 from qlab_runtime import HealthServer, HealthState, configure_logging
 from qlab_services.bus.kafka import RecordConsumer, RecordProducer
-from qlab_services.bus.topics import BONDS, DAILY, ensure_topics
+from qlab_services.bus.topics import BONDS, DAILY, FACTS, ensure_topics
+from qlab_services.loaders import credit_equity_sources as ce
 from qlab_services.loaders import rates_sources as rs
 from qlab_services.loaders import sources
 from qlab_services.loaders.tracker import ChangeTracker
@@ -174,19 +175,78 @@ def prime(tracker: ChangeTracker, bootstrap: str, registry: str, topic: str = DA
             continue
         idle = 0
         record, _ = polled
-        if isinstance(record, DailyObservation | BondPrice):
+        if isinstance(record, DailyObservation | BondPrice | CompanyFact):
             tracker.remember(record)
             seen += 1
     consumer.close()
     return seen
 
 
-def rows_by_source(observations: Iterable[DailyObservation | BondPrice]) -> dict[str, int]:
+def rows_by_source(
+    observations: Iterable[DailyObservation | BondPrice | CompanyFact],
+) -> dict[str, int]:
     """For the Data and ops loaders table."""
     out: dict[str, int] = {}
     for o in observations:
         out[o.source] = out.get(o.source, 0) + 1
     return out
+
+
+HQM_EVERY_S = 6 * 3600  # monthly data: a few checks a day find a new month within hours
+FRENCH_EVERY_S = 24 * 3600
+EDGAR_EVERY_S = 6 * 3600
+
+
+def edgar_headers() -> dict[str, str]:
+    """SEC asks automated clients to say who they are (name and contact). The operator sets
+    EDGAR_USER_AGENT in .env; without it a generic name is sent."""
+    return {"User-Agent": os.environ.get("EDGAR_USER_AGENT", "quant-lab research loader")}
+
+
+def load_credit_equity_once(
+    session: rs.Session, now: datetime, last_run: dict[str, float]
+) -> tuple[list[DailyObservation], list[CompanyFact], dict[str, str]]:
+    """Fetch the Phase 3 sources that are due: Treasury HQM, Ken French, SEC EDGAR."""
+    loaded_ns = int(now.timestamp() * 1e9)
+    t = now.timestamp()
+    daily: list[DailyObservation] = []
+    facts: list[CompanyFact] = []
+    errors: dict[str, str] = {}
+
+    def due(name: str, every: float) -> bool:
+        return t - last_run.get(name, 0.0) >= every
+
+    def run(name: str, every: float, call: Callable[[], None]) -> None:
+        if not due(name, every):
+            return
+        try:
+            call()
+            last_run[name] = t
+        except Exception as err:
+            errors[name] = f"{type(err).__name__}: {err}"
+            log.warning("%s failed: %s", name, err)
+
+    def hqm() -> None:
+        yy0 = 24 + (now.year - 2024) // 5 * 5
+        url = ce.HQM_SPOT.format(yy0=yy0 % 100, yy1=(yy0 + 4) % 100)
+        daily.extend(ce.parse_hqm(session.get(url, rs.UA), loaded_ns))
+
+    def french() -> None:
+        since = now.date() - timedelta(days=120)
+        for url in (ce.FRENCH_5F, ce.FRENCH_MOM):
+            daily.extend(ce.parse_french(session.get(url, rs.UA), since, loaded_ns))
+
+    def edgar() -> None:
+        since = now.date().replace(year=now.year - 2)
+        for ticker, cik in ce.COMPANIES.items():
+            body = session.get(ce.EDGAR_FACTS.format(cik=cik), edgar_headers())
+            facts.extend(ce.parse_companyfacts(body, ticker, since, loaded_ns))
+            time.sleep(0.2)  # well under SEC's 10 requests a second
+
+    run("treasury:hqm", HQM_EVERY_S, hqm)
+    run("kenfrench", FRENCH_EVERY_S, french)
+    run("edgar", EDGAR_EVERY_S, edgar)
+    return daily, facts, errors
 
 
 def main() -> None:
@@ -198,9 +258,14 @@ def main() -> None:
     ensure_topics(bootstrap)
     producer = RecordProducer(bootstrap, registry)
     tracker = ChangeTracker()
-    known = prime(tracker, bootstrap, registry) + prime(tracker, bootstrap, registry, BONDS.name)
+    known = (
+        prime(tracker, bootstrap, registry)
+        + prime(tracker, bootstrap, registry, BONDS.name)
+        + prime(tracker, bootstrap, registry, FACTS.name)
+    )
     log.info("primed with %d known values", known)
     session = HttpSession()
+    phase3_runs: dict[str, float] = {}
 
     stop = threading.Event()
     for sig in (signal.SIGTERM, signal.SIGINT):
@@ -209,10 +274,14 @@ def main() -> None:
         now = datetime.now(UTC)
         observations, errors = load_once(fetch, os.environ.get("FRED_API_KEY"), now)
         rates, bonds, rate_errors = load_rates_once(session, now)
-        observations += rates
-        errors |= rate_errors
+        credit, facts, credit_errors = load_credit_equity_once(session, now, phase3_runs)
+        observations += rates + credit
+        errors |= rate_errors | credit_errors
         new = tracker.changed(observations)
         new_bonds = tracker.changed(bonds)
+        new_facts = tracker.changed(facts)
+        for fact in new_facts:
+            producer.send(FACTS.name, fact)
         for obs in new:
             producer.send(DAILY.name, obs)
         for bond in new_bonds:
@@ -232,8 +301,8 @@ def main() -> None:
             errors=errors,
             last_run_ns=run_ns,
             next_run_ns=run_ns + POLL_S * 1_000_000_000,
-            rows_by_source=rows_by_source([*observations, *bonds]),
-            new_by_source=rows_by_source([*new, *new_bonds]),
+            rows_by_source=rows_by_source([*observations, *bonds, *facts]),
+            new_by_source=rows_by_source([*new, *new_bonds, *new_facts]),
             first_prints=tracker.first_prints,
             revisions=tracker.revisions,
         )

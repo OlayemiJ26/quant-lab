@@ -16,8 +16,16 @@ Raw data is never committed (see `.gitignore`). Only small recorded samples for 
 | [ECB Data Portal: yield curves and €STR](https://data.ecb.europa.eu/help/api/data) | AAA euro curve (Svensson parameters, zero rates 3M to 30Y), €STR | None | 2026-12-30 | Reuse allowed free of charge with the source named ("Source: ECB"). Information only. |
 | [Bank of England yield curves](https://www.bankofengland.co.uk/statistics/yield-curves) | SONIA OIS and nominal gilt zero curves | None | 2026-12-30 | Website terms, not the database's Open Government Licence: download for personal or internal non-commercial use. Republishing needs the Bank's permission, which it says it usually gives for non-commercial use. Inputs include Bloomberg and Tradeweb data. So no real workbook is committed (tests build a synthetic one), and UK curves appear on the public site only once permission is granted. |
 
+| [US Treasury HQM corporate bond curve](https://home.treasury.gov/data/treasury-coupon-issues-and-corporate-bond-yield-curve/corporate-bond-yield-curve) | Corporate spot rates for AAA to A bonds, 0.5 to 100 years (we keep 30), monthly averages | None | 2027-01-01 | US government work. Posted early the following month. |
+| [Kenneth R. French Data Library](https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html) | Fama-French five factors and momentum, daily returns in percent | None | 2027-01-01 | Copyright Eugene F. Fama and Kenneth R. French. Free for research with citation; only derived charts and figures are published, never the files. Tests build a file in the same layout from made-up numbers. |
+| [SEC EDGAR XBRL company facts](https://www.sec.gov/edgar/sec-api-documentation) | Reported financials for 12 large US companies | None; a declared user agent | 2027-01-01 | US government work. SEC fair access: at most 10 requests a second, with a user agent naming the client and a contact (`EDGAR_USER_AGENT` in `.env`). |
+| Synthetic CDS quotes (`qcore.data.synthetic`) | Par spreads for eight coded names, AA to B | None | 2027-01-01 | Ours. Scaled from the HQM spread curve with fixed seeds; labelled synthetic wherever shown. |
+
+**Checked and not used (2027-01-01):** ICE BofA option-adjusted spreads on FRED (reproduction prohibited without ICE's permission; three years of history only since April 2026); Deribit option data (personal use only); free daily stock prices (personal-use licences).
+
 ## Notices shown with the data
 
 - SOFR: "SOFR data is subject to the Terms of Use posted at newyorkfed.org. The New York Fed is not responsible for publication of the SOFR by this site, does not sanction or endorse any particular republication, and has no liability for your use."
 - SONIA fixing: "SONIA is published by the Bank of England."
 - ECB: "Source: ECB."
+- Ken French factors: "Source: Kenneth R. French Data Library."

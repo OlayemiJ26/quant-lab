@@ -1,6 +1,6 @@
 # Progress
 
-Repo: `OlayemiJ26/quant-lab` (public). Last updated: 2026-12-30.
+Repo: `OlayemiJ26/quant-lab` (public). Last updated: 2027-01-01.
 
 ## Phases
 
@@ -8,7 +8,8 @@ Repo: `OlayemiJ26/quant-lab` (public). Last updated: 2026-12-30.
 | --- | --- | --- | --- | --- | --- |
 | 1 | Data platform and dashboard shell | 5 | [signed off 2026-12-21](docs/specs/phase-1.md) | Hybrid | Done 2026-12-27: deployed, measured, recorded copy on Vercel |
 | 2 | Rates and FX | 6 | [signed off 2026-12-30](docs/specs/phase-2.md) | Full | Done 2027-01-01: validated on a year of real data, video, recorded copy |
-| 3 | Equities and vol, Credit, Commodities | 8 | Not started | Not chosen | Not started |
+| 3 | Credit, Equities and vol | 7 | [signed off 2027-01-01](docs/specs/phase-3.md) | Full | In progress: milestone 1 |
+| 3b | Commodities | 3 | Not started | Not chosen | Not started |
 | 4 | Portfolio book and Research lab | 7 | Not started | Not chosen | Not started |
 | 5 | Risk (incl. XVA), AI analyst, landing page | 9 | Not started | Not chosen | Not started |
 
@@ -42,6 +43,20 @@ Full build, chosen 2026-12-30. Decisions at sign-off: USD side uses the Treasury
 | 5 | FX forwards, Garman-Kohlhagen, smile, carry | Done: merged via PR #16 (checked against QuantLib) |
 | 6 | API routers and the Rates and FX pages | Done: PR #18 (ADR 0011) |
 | 7 | Validation results, docs, video, Vercel | Done: PR #18 (results/phase-2/validation.md, projects/02-rates-fx/) |
+
+## Phase 3 milestones
+
+Full build. Spec: [docs/specs/phase-3.md](docs/specs/phase-3.md).
+
+| # | Milestone | Status |
+| --- | --- | --- |
+| 1 | Loaders and storage: Treasury HQM, Ken French factors, SEC EDGAR facts; synthetic CDS quotes | Built: ADR 0012; in review |
+| 2 | Hazard-rate bootstrap and the ISDA CDS engine, against QuantLib | Not started |
+| 3 | Black-Scholes, implied vol, SVI and the arbitrage checks | Not started |
+| 4 | Heston pricing and calibration; the synthetic vol surface | Not started |
+| 5 | Monte Carlo and finite differences; American, barrier and Asian options | Not started |
+| 6 | API routes and the Credit and Equities and vol pages | Not started |
+| 7 | Validation results, docs, video, recorded copy | Not started |
 
 ## Open items
 

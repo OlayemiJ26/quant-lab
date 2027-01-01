@@ -13,12 +13,12 @@ from confluent_kafka.schema_registry import SchemaRegistryClient
 from confluent_kafka.schema_registry.avro import AvroDeserializer, AvroSerializer
 from confluent_kafka.serialization import MessageField, SerializationContext
 
-from qcore.data import Bar, BondPrice, DailyObservation, Quote, Trade, Venue
+from qcore.data import Bar, BondPrice, CompanyFact, DailyObservation, Quote, Trade, Venue
 from qlab_services.bus import schemas, topics
 
 log = logging.getLogger(__name__)
 
-Record = Trade | Quote | Bar | DailyObservation | BondPrice
+Record = Trade | Quote | Bar | DailyObservation | BondPrice | CompanyFact
 
 # topic -> (schema, to_dict, from_dict)
 _CODECS: dict[str, tuple[dict[str, Any], Callable[..., Any], Callable[..., Any]]] = {
@@ -28,6 +28,7 @@ _CODECS: dict[str, tuple[dict[str, Any], Callable[..., Any], Callable[..., Any]]
     topics.BARS_1M.name: (schemas.BAR_SCHEMA, schemas.bar_to_dict, schemas.bar_from_dict),
     topics.DAILY.name: (schemas.DAILY_SCHEMA, schemas.daily_to_dict, schemas.daily_from_dict),
     topics.BONDS.name: (schemas.BOND_SCHEMA, schemas.bond_to_dict, schemas.bond_from_dict),
+    topics.FACTS.name: (schemas.FACT_SCHEMA, schemas.fact_to_dict, schemas.fact_from_dict),
 }
 
 
@@ -62,6 +63,8 @@ class RecordProducer:
             key = record.series_id.encode()
         elif isinstance(record, BondPrice):
             key = record.cusip.encode()
+        elif isinstance(record, CompanyFact):
+            key = record.cik.encode()
         else:
             key = record_key(record.venue, record.symbol)
         self._producer.produce(

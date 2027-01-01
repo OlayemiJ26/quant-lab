@@ -15,3 +15,4 @@ Each record states the decision, the options weighed, and the trade-off accepted
 | [0009](0009-reload-today-after-rdb-restart.md) | Reload today from Kafka after an RDB restart | Accepted, updated 27 Dec |
 | [0010](0010-curve-points-and-bond-prices.md) | Curve points as daily observations; bond prices as their own record | Accepted |
 | [0011](0011-rates-and-fx-pages-computed-on-request.md) | Rates and FX pages computed on request from stored inputs | Accepted |
+| [0012](0012-company-facts-and-publication-times.md) | Company facts as their own record; publication times for monthly and lagged sources | Accepted |
