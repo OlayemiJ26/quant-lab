@@ -1,6 +1,6 @@
 {
-  "run_at": "2027-01-01T18:37:33+00:00",
-  "commit": "14da4cb",
+  "run_at": "2027-01-01T18:46:36+00:00",
+  "commit": "fdd84a8",
   "archive": {
     "treasury_days": 272,
     "first": "2025-12-01",
@@ -33,14 +33,17 @@
   },
   "cds_vs_quantlib": {
     "contracts": 1200,
-    "days": 28,
+    "days": 25,
     "max_npv_error_per_unit_notional": 1.04e-15,
     "max_par_spread_error_bp": 1.89e-11,
     "max_bootstrap_reprice_error_bp": 6.94e-13
   },
   "implied_vol": {
-    "cases": 1452,
-    "max_vol_error": 5.48e-09
+    "cases": 1332,
+    "max_vol_error": 1.06e-12,
+    "rule": "vega at least 0.01 per unit vol (a vol point moves the price by 1e-4 on spot 100)",
+    "cases_incl_tiny_vega": 1452,
+    "max_vol_error_incl_tiny_vega": 5.48e-09
   },
   "heston_vs_quantlib": {
     "cases": 360,
@@ -95,5 +98,5 @@
       "XOM": 282
     }
   },
-  "seconds": 169.8
+  "seconds": 150.2
 }

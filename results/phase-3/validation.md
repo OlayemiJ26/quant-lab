@@ -1,6 +1,6 @@
 # Phase 3 validation
 
-Run 2027-01-01T18:37:33+00:00 at commit `14da4cb` in 169.8 s, on the archive's
+Run 2027-01-01T18:46:36+00:00 at commit `fdd84a8` in 150.2 s, on the archive's
 272 Treasury days (2025-12-01 to 2026-12-31).
 Produced by `tools/validate_phase3.py`; the raw figures are in `validation.json`.
 
@@ -19,15 +19,18 @@ Best: **semiannual**, which the spread calculation uses. par = 2(1 - D_n) / sum 
 
 ## CDS (ISDA standard model) against QuantLib
 
-1200 contracts (8 synthetic names, 6 tenors, every tenth Treasury day):
+1200 contracts (8 synthetic names, 6 tenors, on 25 days: every tenth
+Treasury day that has an HQM month to scale from):
 largest NPV difference 1.04e-15 per unit notional, largest par
 spread difference 1.89e-11 bp, largest bootstrap repricing error
 6.94e-13 bp (acceptance: 0.01 bp).
 
 ## Black-Scholes and Heston
 
-- Implied vol round trip, 1452 cases: largest vol error 5.48e-09
-  (acceptance 1e-10).
+- Implied vol round trip, 1332 cases with vega at least 0.01 per unit vol (a vol point moves the price by 1e-4 on spot 100): largest vol error
+  1.06e-12 (acceptance 1e-10). Including 1452 cases down to
+  vega 1e-6, where one binary digit of the premium moves the vol by more than that, the
+  largest is 5.48e-09.
 - Heston against QuantLib's analytic engine, 360 prices (1 week to 20 years, 12 random
   parameter sets): largest error 1.14e-13 (acceptance 1e-8).
 
