@@ -50,8 +50,8 @@ Full build. Spec: [docs/specs/phase-3.md](docs/specs/phase-3.md).
 
 | # | Milestone | Status |
 | --- | --- | --- |
-| 1 | Loaders and storage: Treasury HQM, Ken French factors, SEC EDGAR facts; synthetic CDS quotes | Built: ADR 0012; in review |
-| 2 | Hazard-rate bootstrap and the ISDA CDS engine, against QuantLib | Not started |
+| 1 | Loaders and storage: Treasury HQM, Ken French factors, SEC EDGAR facts; synthetic CDS quotes | Built: ADR 0012; PR #19 |
+| 2 | Hazard-rate bootstrap and the ISDA CDS engine, against QuantLib | Built: legs, par spread and upfront match IsdaCdsEngine to 1e-15 of notional; bootstrap matches PiecewiseFlatHazardRate to 1e-12; in review |
 | 3 | Black-Scholes, implied vol, SVI and the arbitrage checks | Not started |
 | 4 | Heston pricing and calibration; the synthetic vol surface | Not started |
 | 5 | Monte Carlo and finite differences; American, barrier and Asian options | Not started |
@@ -61,7 +61,7 @@ Full build. Spec: [docs/specs/phase-3.md](docs/specs/phase-3.md).
 ## Open items
 
 - Bank of England yield curves: permission to show them on the public site (request form at bankofengland.co.uk/legal). Until then SONIA, the sterling pairs and the swap pricer appear only in the live stack, not in the recorded copy or the video (`tools/export_replay.py --include-boe` adds them).
-- Next: the profile landing page (stage 7), then Phase 3.
+- Next: Phase 3 milestones 3 to 7, then the profile landing page (stage 7).
 
 - [x] KDB-X Community licence: in `.env` and the CI secret `KDB_LICENSE_B64`.
 - [x] FRED API key: in `.env` and the CI secret `FRED_API_KEY`.
