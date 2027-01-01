@@ -41,20 +41,14 @@ BOND_HISTORY_DAYS = 60  # business days of bond spreads behind each bond's z-sco
 CARRY_HORIZON = 0.25  # years
 CHART_TIMES = [round(0.25 * i, 2) for i in range(1, 121)]  # 3 months to 30 years
 
-# SONIA par swaps read off the Bank's curve: monthly to 6 months, then yearly to 25 years.
-# With fewer pillars the bootstrapped curve strays over 1 bp from the Bank's between them.
+# SONIA par swaps read off the Bank's curve: monthly to 6 months, 9M, 1Y, 18M, then yearly to
+# 25 years with 30M and 42M added. With 16 pillars our curve strayed up to 2.7 bp from the
+# Bank's between pillars; with these 35 it stays within 1 bp beyond the first month on
+# every day of the 2026 backfill (results/phase-2/validation.md).
 SONIA_SWAP_TENORS = (
-    "1M",
-    "2M",
-    "3M",
-    "4M",
-    "5M",
-    "6M",
-    "9M",
-    "1Y",
-    "18M",
-    *(f"{y}Y" for y in range(2, 26)),
-)
+    "1M", "2M", "3M", "4M", "5M", "6M", "9M", "1Y", "18M", "2Y", "30M", "3Y", "42M",
+    *(f"{y}Y" for y in range(4, 26)),
+)  # fmt: skip
 
 NOTICES = {
     "UST": "Par yields: US Treasury. Bond prices: TreasuryDirect FedInvest, end of day.",

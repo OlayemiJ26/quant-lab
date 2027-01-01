@@ -2,18 +2,27 @@
 
 A multi-asset trading and risk workstation, built as a portfolio. One dashboard with sections on a left-hand menu (Markets overview, Rates, Credit, FX, Equities and vol, Commodities, Research lab, Portfolio, Risk), one shared pricing library (`qcore`) and one real-time data platform (Redpanda, KDB-X, Parquet on S3).
 
-**Try it:** [quant-lab-lilac.vercel.app](https://quant-lab-lilac.vercel.app), a recorded copy of 24 hours on the live server (Live/Replay switch at the top right).
-**Watch it:** [77-second walkthrough](https://quant-lab-lilac.vercel.app/media/quant-lab-walkthrough.mp4)
+**Try it:** [quant-lab-lilac.vercel.app](https://quant-lab-lilac.vercel.app), a recorded copy (Live/Replay switch at the top right): [Markets overview](https://quant-lab-lilac.vercel.app), [Rates](https://quant-lab-lilac.vercel.app/rates), [FX](https://quant-lab-lilac.vercel.app/fx), [Data and ops](https://quant-lab-lilac.vercel.app/ops).
 
-[![Markets overview, live](docs/media/walkthrough-poster.jpg)](https://quant-lab-lilac.vercel.app/media/quant-lab-walkthrough.mp4)
+| | Phase | Watch | Read |
+| --- | --- | --- | --- |
+| 1 | Real-time data platform and dashboard shell | [77-second walkthrough](https://quant-lab-lilac.vercel.app/media/quant-lab-walkthrough.mp4) | [results](results/phase-1/m8-server.md) |
+| 2 | Rates and FX: curves, bonds, swaps, FX forwards and options | [60-second walkthrough](https://quant-lab-lilac.vercel.app/media/quant-lab-phase2-rates-fx.mp4) | [project page](projects/02-rates-fx/README.md), [validation](results/phase-2/validation.md) |
 
-> **Status:** Phase 1 complete (data platform and dashboard shell), deployed and measured on a
-> 12-vCPU server: exchange-to-kdb latency p95 about 0.7 s at a typical 160 messages a second.
-> See [`results/phase-1/m8-server.md`](results/phase-1/m8-server.md) and [`PROGRESS.md`](PROGRESS.md).
-> Phases 2 to 5 (rates, credit, FX, vol, portfolio and risk tools) come next.
+[![The Rates page](docs/media/phase2-rates.jpg)](https://quant-lab-lilac.vercel.app/media/quant-lab-phase2-rates-fx.mp4)
+
+> **Status:** Phases 1 and 2 complete.
+> - **Phase 1**, the data platform, was deployed and measured on a 12-vCPU server:
+>   exchange-to-kdb latency p95 about 0.7 s at a typical 160 messages a second.
+> - **Phase 2**, Rates and FX, was validated on a year of real data. Curves reprice their
+>   inputs to 1e-11 bp, the euro fit is within 0.94 bp of the ECB's own, and 351 real
+>   Treasuries match QuantLib to 1e-11 bp.
+>
+> Phases 3 to 5 (credit, equities and vol, commodities, portfolio and risk) come next.
+> See [`PROGRESS.md`](PROGRESS.md).
 
 - Programme guide: [`docs/programme-guide.md`](docs/programme-guide.md)
-- Phase 1 spec: [`docs/specs/phase-1.md`](docs/specs/phase-1.md)
+- Specs: [Phase 1](docs/specs/phase-1.md), [Phase 2](docs/specs/phase-2.md)
 - Design decisions: [`docs/adr/`](docs/adr/)
 - Data sources and their terms: [`data/SOURCES.md`](data/SOURCES.md)
 
@@ -72,8 +81,12 @@ Once the stack is up, interactive docs are at http://localhost:8000/docs.
 | `GET /v1/history/daily?series=SOFR&start=2026-12-01&end=2026-12-31` | Every print of a daily series; add `as_of` for what was known then |
 | `GET /v1/history/trades/hourly?symbol=BTCUSDT&start=2025-11-01&end=2025-11-30` | Hourly bars computed from the Parquet trade archive |
 | `GET /v1/ops` | Data and ops: service health, consumer lag, kdb memory and latency, storage |
+| `GET /v1/rates?curve=UST` | Rates page for one curve (`UST`, `SONIA`, `EURAAA`); add `as_of` to replay |
+| `GET /v1/rates/swap?tenor=10Y&fixed_rate=4.2&side=receive` | SONIA swap: par rate, PV, DV01, key-rate DV01s |
+| `GET /v1/fx?pair=EURUSD` | FX page for one pair (`EURUSD`, `GBPUSD`, `EURGBP`) |
+| `GET /v1/fx/option?pair=EURUSD&expiry=1Y&kind=put&strike=1.10` | Garman-Kohlhagen price, Greeks and smile |
 
-Design notes: [ADR 0008](docs/adr/0008-api-snapshot-and-history.md).
+Design notes: [ADR 0008](docs/adr/0008-api-snapshot-and-history.md), [ADR 0011](docs/adr/0011-rates-and-fx-pages-computed-on-request.md).
 
 ## How this was built
 

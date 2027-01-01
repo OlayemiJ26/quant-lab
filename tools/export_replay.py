@@ -47,6 +47,30 @@ def times(now: datetime, hours: float, every_minutes: int) -> list[datetime]:
     return [latest - timedelta(minutes=every_minutes * i) for i in range(n, -1, -1)]
 
 
+def export_rates(api: str, out: Path, as_of: str, include_boe: bool) -> None:
+    """One Rates view per curve and one FX view per pair, as of ``as_of``."""
+    last = urllib.parse.quote(as_of)
+    for sub, key, names in (("rates", "curve", RATES_CURVES), ("fx", "pair", FX_PAIRS)):
+        (out / sub).mkdir(exist_ok=True)
+        for old in (out / sub).glob("*.json"):
+            old.unlink()
+        for name in names:
+            if name in BOE_DERIVED and not include_boe:
+                continue
+            try:
+                body = get(api, f"/v1/{sub}?{key}={name}&as_of={last}")
+            except Exception as err:
+                print(f"  skip {sub} {name}: {err}")
+                continue
+            if sub == "fx" and not include_boe:  # the carry table lists every pair
+                body["carry"] = [r for r in body["carry"] if r["pair"] not in BOE_DERIVED]
+            (out / sub / f"{name}.json").write_text(json.dumps(body, separators=(",", ":")))
+            print(f"  {sub}/{name}.json")
+    if include_boe:
+        swap = get(api, f"/v1/rates/swap?as_of={last}")
+        (out / "rates" / "swap.json").write_text(json.dumps(swap, separators=(",", ":")))
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--api", default="http://127.0.0.1:8000")
@@ -58,10 +82,18 @@ def main() -> None:
         action="store_true",
         help="also record SONIA, the sterling pairs and the swap pricer",
     )
+    p.add_argument(
+        "--rates-only",
+        metavar="AS_OF",
+        help="record only the Rates and FX views as of this ISO time; keep the rest",
+    )
     a = p.parse_args()
 
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
+    if a.rates_only:
+        export_rates(a.api, out, a.rates_only, a.include_boe)
+        return
     for old in out.glob("snap-*.json"):
         old.unlink()
     now = datetime.now(UTC)
@@ -80,25 +112,7 @@ def main() -> None:
         kept.append(iso)
     # Rates and FX: each curve and pair once, at the latest recorded time.
     if kept:
-        last = urllib.parse.quote(kept[-1])
-        for sub, key, names in (("rates", "curve", RATES_CURVES), ("fx", "pair", FX_PAIRS)):
-            (out / sub).mkdir(exist_ok=True)
-            for name in names:
-                if name in BOE_DERIVED and not a.include_boe:
-                    continue
-                try:
-                    body = get(a.api, f"/v1/{sub}?{key}={name}&as_of={last}")
-                except Exception as err:
-                    print(f"  skip {sub} {name}: {err}")
-                    continue
-                (out / sub / f"{name}.json").write_text(json.dumps(body, separators=(",", ":")))
-        try:
-            if not a.include_boe:
-                raise RuntimeError("built from Bank of England data; use --include-boe")
-            swap = get(a.api, f"/v1/rates/swap?as_of={last}")
-            (out / "rates" / "swap.json").write_text(json.dumps(swap, separators=(",", ":")))
-        except Exception as err:
-            print(f"  skip swap: {err}")
+        export_rates(a.api, out, kept[-1], a.include_boe)
     ops = get(a.api, "/v1/ops")
     ops["recorded_at"] = now.isoformat()
     (out / "ops.json").write_text(json.dumps(ops, separators=(",", ":")))

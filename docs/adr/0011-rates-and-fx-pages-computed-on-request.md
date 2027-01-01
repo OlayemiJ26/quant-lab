@@ -25,10 +25,13 @@ Option 2.
   the spread history in the background at start-up.
 - The SONIA swap's key-rate DV01 bumps only the pillars up to the swap's maturity. The
   bootstrap solves pillars in maturity order, so later pillars cannot move anything the
-  swap pays: the shortcut is exact (tested against bumping all 33), and 3 to 10 times faster.
-- SONIA par swap rates are read off the Bank of England's fitted OIS curve at 33 pillars
-  (monthly to 6 months, then yearly to 25 years). With 16 pillars our curve strayed up to
-  2.7 bp from the Bank's between pillars; with 33 it stays within 0.8 bp.
+  swap pays: the shortcut is exact (tested against bumping all pillars), and 3 to 10 times faster.
+- SONIA par swap rates are read off the Bank of England's fitted OIS curve at 35 pillars
+  (monthly to 6 months, 9M, 1Y, 18M, then yearly to 25 years with 30M and 42M). With 16
+  pillars our curve strayed up to 2.7 bp from the Bank's between pillars. With 35 it stays
+  within 0.53 bp beyond one month on every day of 2026; the one-month point can differ by up
+  to 1.8 bp, since the Bank's spline rises within the first month and the Bank publishes no
+  shorter point to build from (results/phase-2/validation.md).
 - The recorded copy holds each page's view at the latest recorded time. Pricers with custom
   inputs need the server. Views built from Bank of England spreadsheets (SONIA, the sterling
   pairs, the swap pricer) are left out of the recording until the Bank grants permission to

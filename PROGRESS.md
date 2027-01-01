@@ -7,7 +7,7 @@ Repo: `OlayemiJ26/quant-lab` (public). Last updated: 2026-12-30.
 | Phase | Scope | Est. part-time weeks | Spec | Build mode | Status |
 | --- | --- | --- | --- | --- | --- |
 | 1 | Data platform and dashboard shell | 5 | [signed off 2026-12-21](docs/specs/phase-1.md) | Hybrid | Done 2026-12-27: deployed, measured, recorded copy on Vercel |
-| 2 | Rates and FX | 6 | [signed off 2026-12-30](docs/specs/phase-2.md) | Full | In progress: milestone 6 |
+| 2 | Rates and FX | 6 | [signed off 2026-12-30](docs/specs/phase-2.md) | Full | Done 2027-01-01: validated on a year of real data, video, recorded copy |
 | 3 | Equities and vol, Credit, Commodities | 8 | Not started | Not chosen | Not started |
 | 4 | Portfolio book and Research lab | 7 | Not started | Not chosen | Not started |
 | 5 | Risk (incl. XVA), AI analyst, landing page | 9 | Not started | Not chosen | Not started |
@@ -40,12 +40,13 @@ Full build, chosen 2026-12-30. Decisions at sign-off: USD side uses the Treasury
 | 3 | NSS fit, bond pricer, rich and cheap | Done: merged via PR #16 (checked against QuantLib) |
 | 4 | Swap pricer, DV01, key rates, carry and roll-down, butterflies | Done: merged via PR #16 (checked against QuantLib) |
 | 5 | FX forwards, Garman-Kohlhagen, smile, carry | Done: merged via PR #16 (checked against QuantLib) |
-| 6 | API routers and the Rates and FX pages | Built: ADR 0011; in review |
-| 7 | Validation results, docs, video, Vercel | Not started |
+| 6 | API routers and the Rates and FX pages | Done: PR #18 (ADR 0011) |
+| 7 | Validation results, docs, video, Vercel | Done: PR #18 (results/phase-2/validation.md, projects/02-rates-fx/) |
 
 ## Open items
 
-- Bank of England yield curves: permission to show them on the public site (request form at bankofengland.co.uk/legal). Until then UK curves appear only in the live stack and the video.
+- Bank of England yield curves: permission to show them on the public site (request form at bankofengland.co.uk/legal). Until then SONIA, the sterling pairs and the swap pricer appear only in the live stack, not in the recorded copy or the video (`tools/export_replay.py --include-boe` adds them).
+- Next: the profile landing page (stage 7), then Phase 3.
 
 - [x] KDB-X Community licence: in `.env` and the CI secret `KDB_LICENSE_B64`.
 - [x] FRED API key: in `.env` and the CI secret `FRED_API_KEY`.

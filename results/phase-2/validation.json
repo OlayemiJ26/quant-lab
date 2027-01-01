@@ -1,0 +1,101 @@
+{
+  "run_at": "2027-01-01T16:12:27+00:00",
+  "commit": "c2b02c5",
+  "as_of": "2026-12-31",
+  "archive": {
+    "daily_values": 47051,
+    "bond_prices": 27357
+  },
+  "timings": {
+    "cold_treasury_view_s": 19.4,
+    "median_ms": {
+      "rates UST": 110.4,
+      "rates SONIA": 18.2,
+      "rates EURAAA": 6.0,
+      "swap 10Y at par": 710.1,
+      "fx EURUSD": 82.0,
+      "fx option 1Y put": 19.0
+    },
+    "note": "in-process on the build machine (no HTTP), warm caches except the cold line"
+  },
+  "curves": {
+    "UST": {
+      "days": 272,
+      "first": "2025-12-01",
+      "last": "2026-12-31",
+      "nss_rmse_bp": {
+        "median": 2.449,
+        "p95": 3.321,
+        "max": 4.41
+      },
+      "max_reprice_error_bp": 1.33e-11
+    },
+    "SONIA": {
+      "days": 266,
+      "first": "2025-12-01",
+      "last": "2026-12-17",
+      "nss_rmse_bp": {
+        "median": 0.794,
+        "p95": 1.473,
+        "max": 1.615
+      },
+      "max_reprice_error_bp": 2e-11,
+      "vs_bank_of_england_at_our_pillars_max_bp": {
+        "worst_day": 0.0,
+        "days_over_1bp": 0
+      },
+      "vs_bank_of_england_at_every_published_point_max_bp": {
+        "median_day": 0.409,
+        "worst_day": 1.811,
+        "worst_date": "2026-11-25",
+        "days_over_1bp": 16,
+        "days_over_1bp_by_maturity": {
+          "1M": 16
+        },
+        "worst_day_excluding_1M": 0.531
+      }
+    },
+    "EURAAA": {
+      "days": 275,
+      "first": "2025-12-01",
+      "last": "2026-12-29",
+      "nss_rmse_bp": {
+        "median": 0.0,
+        "p95": 0.0,
+        "max": 0.306
+      },
+      "vs_ecb_svensson_max_bp_1_to_30y": {
+        "median_day": 0.0,
+        "worst_day": 0.94,
+        "worst_date": "2026-01-23",
+        "days_over_2bp": 0
+      }
+    }
+  },
+  "treasuries_vs_quantlib": {
+    "date": "2026-12-30",
+    "bonds": 351,
+    "max_yield_diff_bp": 1.48e-11,
+    "max_accrued_diff_per_100": 1.11e-14,
+    "max_clean_price_diff_per_100": 4.12e-13
+  },
+  "key_rates": {
+    "sonia_date": "2026-12-17",
+    "swaps_tested": 54,
+    "worst_sum_vs_dv01_pct": 0.00018,
+    "bonds_tested": 4,
+    "bonds_worst_sum_vs_dv01_pct": 0.000122,
+    "shortcut_vs_all_pillars_gbp": 0.000808
+  },
+  "no_lookahead": {
+    "views_checked": 16,
+    "identical": 16,
+    "days": [
+      "2026-03-31",
+      "2026-06-30",
+      "2026-09-30",
+      "2026-12-17"
+    ]
+  },
+  "seconds": 190.6
+}
