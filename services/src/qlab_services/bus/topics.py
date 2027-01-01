@@ -24,8 +24,10 @@ BARS_1S = TopicSpec("md.bars.1s.v1", retention_days=30)
 BARS_1M = TopicSpec("md.bars.1m.v1", retention_days=30)
 DAILY = TopicSpec("md.daily.v1", retention_days=90)
 BONDS = TopicSpec("md.bond.v1", retention_days=90, partitions=1)
+# Company facts from SEC filings: archived to Parquet only (no kdb table; ADR 0012).
+FACTS = TopicSpec("md.fact.v1", retention_days=90, partitions=1)
 HEALTH = TopicSpec("ops.health.v1", retention_days=7)
-ALL_TOPICS = (TRADES, QUOTES, BARS_1S, BARS_1M, DAILY, BONDS, HEALTH)
+ALL_TOPICS = (TRADES, QUOTES, BARS_1S, BARS_1M, DAILY, BONDS, FACTS, HEALTH)
 
 
 def ensure_topics(bootstrap: str, specs: tuple[TopicSpec, ...] = ALL_TOPICS) -> list[str]:

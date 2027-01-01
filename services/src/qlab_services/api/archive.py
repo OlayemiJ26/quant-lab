@@ -15,7 +15,7 @@ import pyarrow as pa
 import pyarrow.fs as pafs
 import pyarrow.parquet as pq
 
-from qcore.data import BondPrice, DailyObservation, SecurityType
+from qcore.data import BondPrice, CompanyFact, DailyObservation, SecurityType
 from qlab_services.api.store import MemoryStore
 
 
@@ -78,6 +78,32 @@ def bond_records(fs: pafs.FileSystem, root: str) -> list[BondPrice]:
                     end_of_day=c["end_of_day"][i],  # type: ignore[arg-type]
                     source=c["source"][i],  # type: ignore[arg-type]
                     published_ts_ns=c["published_time"][i],  # type: ignore[arg-type]
+                )
+            )
+    return out
+
+
+def fact_records(fs: pafs.FileSystem, root: str) -> list[CompanyFact]:
+    """Company facts from SEC filings (the ``facts`` dataset; ADR 0012)."""
+    out: list[CompanyFact] = []
+    for path in _files(fs, root, "facts"):
+        c = _read(fs, path)
+        for i in range(len(c["cik"])):
+            out.append(
+                CompanyFact(
+                    cik=str(c["cik"][i]),
+                    ticker=str(c["ticker"][i]),
+                    concept=str(c["concept"][i]),
+                    tag=str(c["tag"][i]),
+                    start=c["start"][i],  # type: ignore[arg-type]
+                    end=c["end"][i],  # type: ignore[arg-type]
+                    value=float(c["value"][i]),  # type: ignore[arg-type]
+                    unit=str(c["unit"][i]),
+                    form=str(c["form"][i]),
+                    filed=c["filed"][i],  # type: ignore[arg-type]
+                    accession=str(c["accession"][i]),
+                    source=str(c["source"][i]),
+                    published_ts_ns=int(c["published_time"][i]),  # type: ignore[call-overload]
                 )
             )
     return out
