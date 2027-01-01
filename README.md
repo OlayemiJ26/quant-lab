@@ -8,21 +8,25 @@ A multi-asset trading and risk workstation, built as a portfolio. One dashboard 
 | --- | --- | --- | --- |
 | 1 | Real-time data platform and dashboard shell | [77-second walkthrough](https://quant-lab-lilac.vercel.app/media/quant-lab-walkthrough.mp4) | [results](results/phase-1/m8-server.md) |
 | 2 | Rates and FX: curves, bonds, swaps, FX forwards and options | [60-second walkthrough](https://quant-lab-lilac.vercel.app/media/quant-lab-phase2-rates-fx.mp4) | [project page](projects/02-rates-fx/README.md), [validation](results/phase-2/validation.md) |
+| 3 | Credit, equities and vol: spread curve, CDS, factors, fundamentals, vol surfaces, option pricers | [67-second walkthrough](https://quant-lab-lilac.vercel.app/media/quant-lab-phase3-credit-equities.mp4) | [project page](projects/03-credit-equities/README.md), [validation](results/phase-3/validation.md) |
 
 [![The Rates page](docs/media/phase2-rates.jpg)](https://quant-lab-lilac.vercel.app/media/quant-lab-phase2-rates-fx.mp4)
 
-> **Status:** Phases 1 and 2 complete.
+> **Status:** Phases 1 to 3 complete.
 > - **Phase 1**, the data platform, was deployed and measured on a 12-vCPU server:
 >   exchange-to-kdb latency p95 about 0.7 s at a typical 160 messages a second.
 > - **Phase 2**, Rates and FX, was validated on a year of real data. Curves reprice their
 >   inputs to 1e-11 bp, the euro fit is within 0.94 bp of the ECB's own, and 351 real
 >   Treasuries match QuantLib to 1e-11 bp.
+> - **Phase 3**, Credit, Equities and vol: 1,200 CDS contracts match QuantLib's ISDA engine
+>   to 1e-15 of notional, Heston prices match QuantLib to 1e-13, and the calibration recovers
+>   known parameters to 1e-12. CDS names and the vol surface are synthetic and labelled so.
 >
-> Phases 3 to 5 (credit, equities and vol, commodities, portfolio and risk) come next.
+> Commodities (Phase 3b), then portfolio and risk (Phases 4 and 5), come next.
 > See [`PROGRESS.md`](PROGRESS.md).
 
 - Programme guide: [`docs/programme-guide.md`](docs/programme-guide.md)
-- Specs: [Phase 1](docs/specs/phase-1.md), [Phase 2](docs/specs/phase-2.md)
+- Specs: [Phase 1](docs/specs/phase-1.md), [Phase 2](docs/specs/phase-2.md), [Phase 3](docs/specs/phase-3.md)
 - Design decisions: [`docs/adr/`](docs/adr/)
 - Data sources and their terms: [`data/SOURCES.md`](data/SOURCES.md)
 
@@ -85,6 +89,11 @@ Once the stack is up, interactive docs are at http://localhost:8000/docs.
 | `GET /v1/rates/swap?tenor=10Y&fixed_rate=4.2&side=receive` | SONIA swap: par rate, PV, DV01, key-rate DV01s |
 | `GET /v1/fx?pair=EURUSD` | FX page for one pair (`EURUSD`, `GBPUSD`, `EURGBP`) |
 | `GET /v1/fx/option?pair=EURUSD&expiry=1Y&kind=put&strike=1.10` | Garman-Kohlhagen price, Greeks and smile |
+| `GET /v1/credit` | HQM spread curve and history, synthetic CDS names with hazard curves |
+| `GET /v1/credit/cds?name=SYN-BB1&tenor_months=60&side=sell` | ISDA-model CDS: par spread, upfront, CS01, REC01, jump to default |
+| `GET /v1/equities?window=3Y` | Factor returns and correlations; TTM fundamentals from SEC filings |
+| `GET /v1/vol/surface` | Synthetic SYN-IDX surface: SVI fits, arbitrage checks, Heston calibration |
+| `GET /v1/vol/price?style=barrier&method=mc` | European, American, barrier or Asian option by formula, MC or FD |
 
 Design notes: [ADR 0008](docs/adr/0008-api-snapshot-and-history.md), [ADR 0011](docs/adr/0011-rates-and-fx-pages-computed-on-request.md).
 

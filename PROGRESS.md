@@ -8,7 +8,7 @@ Repo: `OlayemiJ26/quant-lab` (public). Last updated: 2027-01-01.
 | --- | --- | --- | --- | --- | --- |
 | 1 | Data platform and dashboard shell | 5 | [signed off 2026-12-21](docs/specs/phase-1.md) | Hybrid | Done 2026-12-27: deployed, measured, recorded copy on Vercel |
 | 2 | Rates and FX | 6 | [signed off 2026-12-30](docs/specs/phase-2.md) | Full | Done 2027-01-01: validated on a year of real data, video, recorded copy |
-| 3 | Credit, Equities and vol | 7 | [signed off 2027-01-01](docs/specs/phase-3.md) | Full | In progress: milestone 1 |
+| 3 | Credit, Equities and vol | 7 | [signed off 2027-01-01](docs/specs/phase-3.md) | Full | Built 2027-01-01: PRs #19 to #25 in review; validated, video, recorded copy |
 | 3b | Commodities | 3 | Not started | Not chosen | Not started |
 | 4 | Portfolio book and Research lab | 7 | Not started | Not chosen | Not started |
 | 5 | Risk (incl. XVA), AI analyst, landing page | 9 | Not started | Not chosen | Not started |
@@ -56,12 +56,12 @@ Full build. Spec: [docs/specs/phase-3.md](docs/specs/phase-3.md).
 | 4 | Heston pricing and calibration; synthetic vol surface | Built: prices within 1.1e-12 of QuantLib's analytic engine out to 20 years; the 1993 form shown failing at long expiries; noise-free calibration recovers the true parameters to 1e-12; in review |
 | 5 | Monte Carlo and finite differences; American, barrier and Asian options | Built: MC within 3 standard errors of closed forms and QuantLib; standard error halves with 4x paths; control variates cut variance 3x (European) and 500x (Asian); CN barriers within 1e-4 of QuantLib's analytic engine; American within 2e-4 of QuantLib FD; in review |
 | 6 | API and the Credit and Equities and vol pages | Built: /v1/credit, /v1/credit/cds, /v1/equities, /v1/vol/surface, /v1/vol/price; both pages live on the archive; SVI fit now enforces Lee's wing bound and Durrleman's condition (no flagged smile in 60 days of surfaces); in review |
-| 7 | Validation results, docs, video, recorded copy | Not started |
+| 7 | Validation, docs, video, recorded copy | Built: results/phase-3/validation.md; projects/03-credit-equities; 67-second video; Credit, Equities and vol in the recorded copy; in review |
 
 ## Open items
 
 - Bank of England yield curves: permission to show them on the public site (request form at bankofengland.co.uk/legal). Until then SONIA, the sterling pairs and the swap pricer appear only in the live stack, not in the recorded copy or the video (`tools/export_replay.py --include-boe` adds them).
-- Next: Phase 3 milestones 3 to 7, then the profile landing page (stage 7).
+- Next: merge PRs #19 to #25 in order; then the profile landing page (stage 7) and Phase 3b, Commodities.
 
 - [x] KDB-X Community licence: in `.env` and the CI secret `KDB_LICENSE_B64`.
 - [x] FRED API key: in `.env` and the CI secret `FRED_API_KEY`.

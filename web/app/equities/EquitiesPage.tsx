@@ -45,7 +45,7 @@ export function EquitiesPage() {
       <div className="switch inline" role="group" aria-label="Factor window">
         {WINDOWS.map((w) => (
           <button key={w.key} type="button" className={win === w.key ? "on" : ""} aria-pressed={win === w.key}
-                  onClick={() => setWin(w.key)} disabled={STATIC && w.key !== "3Y"}>{w.label}</button>
+                  onClick={() => setWin(w.key)}>{w.label}</button>
         ))}
       </div>
       {e && <Factors v={e} />}
@@ -301,7 +301,7 @@ function Pricer({ query, s }: { query: string; s: VolSurface }) {
             )}
             <p className="muted small">
               {p.style} {p.right}, strike {p.strike}, {p.expiry_years}y, {p.model === "bs" ? "Black-Scholes" : "Heston"} by {p.method}.
-              Vol: {p.vol_from}. {p.note ?? ""} Reference: {p.method === "analytic" ? "–" : "the formula, or finite differences where there is none"}.
+              Vol: {p.vol_from}. {p.note ?? ""} Reference: {p.reference_from ?? "–"}.
             </p>
           </>
         )}

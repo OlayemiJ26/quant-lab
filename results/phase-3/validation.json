@@ -1,0 +1,102 @@
+{
+  "run_at": "2027-01-01T18:46:36+00:00",
+  "commit": "fdd84a8",
+  "archive": {
+    "treasury_days": 272,
+    "first": "2025-12-01",
+    "last": "2026-12-31"
+  },
+  "hqm_compounding": {
+    "by_convention": {
+      "semiannual": {
+        "months_compared": 46,
+        "mean_abs_error_bp": 0.27,
+        "max_abs_error_bp": 0.5
+      },
+      "annual": {
+        "months_compared": 46,
+        "mean_abs_error_bp": 5.84,
+        "max_abs_error_bp": 8.32
+      },
+      "continuous": {
+        "months_compared": 46,
+        "mean_abs_error_bp": 6.09,
+        "max_abs_error_bp": 9.03
+      }
+    },
+    "best": "semiannual",
+    "tenors": [
+      "5Y",
+      "10Y"
+    ],
+    "note": "par = 2(1 - D_n) / sum D_i with semi-annual coupons; Treasury publishes par yields rounded to 0.01%, so about 0.5 bp of error is rounding"
+  },
+  "cds_vs_quantlib": {
+    "contracts": 1200,
+    "days": 25,
+    "max_npv_error_per_unit_notional": 1.04e-15,
+    "max_par_spread_error_bp": 1.89e-11,
+    "max_bootstrap_reprice_error_bp": 6.94e-13
+  },
+  "implied_vol": {
+    "cases": 1332,
+    "max_vol_error": 1.06e-12,
+    "rule": "vega at least 0.01 per unit vol (a vol point moves the price by 1e-4 on spot 100)",
+    "cases_incl_tiny_vega": 1452,
+    "max_vol_error_incl_tiny_vega": 5.48e-09
+  },
+  "heston_vs_quantlib": {
+    "cases": 360,
+    "max_price_error": 1.14e-13,
+    "expiries": "1 week to 20 years"
+  },
+  "calibration_and_arbitrage": {
+    "days": 30,
+    "expiries_per_day": 10,
+    "noise_free_max_parameter_error": 8.9e-13,
+    "noisy_fit_rmse_vol_points": {
+      "median": 0.1426,
+      "max": 0.1677
+    },
+    "noise_vol_points": 0.15,
+    "smiles_failing_butterfly_or_wings": 0,
+    "days_failing_calendar": 0
+  },
+  "monte_carlo": {
+    "coverage_within_3_se": 0.997,
+    "seeds": 1000,
+    "expected_coverage": 0.9973,
+    "std_error_ratio_per_4x_paths": [
+      1.994,
+      1.994,
+      1.998
+    ],
+    "variance_cut_european_antithetic_control": 14.7,
+    "variance_cut_asian_geometric_control": 879.7
+  },
+  "finite_differences": {
+    "cases": 12,
+    "max_american_error_vs_quantlib_fd": 0.000101,
+    "max_barrier_error_vs_quantlib_analytic": 3.43e-05
+  },
+  "replay": {
+    "hqm_stamped_too_early": 0,
+    "factors_stamped_too_early": 0,
+    "facts_stamped_before_filing": 0,
+    "facts_by_company": {
+      "AAPL": 548,
+      "AMZN": 591,
+      "CAT": 495,
+      "GOOGL": 408,
+      "JNJ": 378,
+      "KO": 477,
+      "META": 542,
+      "MSFT": 500,
+      "NVDA": 563,
+      "PG": 594,
+      "WMT": 553,
+      "XOM": 282
+    }
+  },
+  "seconds": 150.2
+}

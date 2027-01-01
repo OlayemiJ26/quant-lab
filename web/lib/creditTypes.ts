@@ -84,7 +84,7 @@ export interface VolSurface {
 export interface VolPrice {
   underlying: string; synthetic: true; spot: number; strike: number; expiry_years: number;
   style: string; model: string; method: string; right: string; vol_pct: number; vol_from: string;
-  price: number; std_error: number | null; reference: number | null; variance_ratio?: number | null;
+  price: number; std_error: number | null; reference: number | null; reference_from: string | null; variance_ratio?: number | null;
   greeks: Record<string, number | null> | null;
   convergence: { paths: number; price: number; std_error: number; error: number }[] | null;
   european?: number; barrier?: number; barrier_kind?: string; fixings?: number;
