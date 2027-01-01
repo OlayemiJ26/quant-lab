@@ -149,12 +149,14 @@ def qd(d: date) -> ql.Date:
 def cds_vs_quantlib(rates: RatesService, credit: CreditService, days: list[date]) -> dict[str, Any]:
     worst_npv = worst_par = worst_reprice = 0.0
     checked = 0
+    used = 0
     for day in days:
         try:
             m = credit.market(end_of_day_ns(day))
         except LookupError:
             continue
         td = m.today
+        used += 1
         ql.Settings.instance().evaluationDate = qd(td)
         # QuantLib's curves take dates, and the Treasury curve's pillars are fractions of a
         # year (1M = 1/12): re-pillar it on whole days, same discount factors, for both sides.
@@ -216,7 +218,7 @@ def cds_vs_quantlib(rates: RatesService, credit: CreditService, days: list[date]
                 checked += 1
     return {
         "contracts": checked,
-        "days": len(days),
+        "days": used,
         "max_npv_error_per_unit_notional": float(f"{worst_npv:.3g}"),
         "max_par_spread_error_bp": float(f"{worst_par:.3g}"),
         "max_bootstrap_reprice_error_bp": float(f"{worst_reprice:.3g}"),
@@ -224,19 +226,33 @@ def cds_vs_quantlib(rates: RatesService, credit: CreditService, days: list[date]
 
 
 def iv_round_trip() -> dict[str, Any]:
-    worst, n = 0.0, 0
+    """Price to vol to price. Where vega is tiny (deep in or out of the money), the last
+    binary digit of the premium already moves the vol by more than 1e-10, so those cases
+    are reported apart: no solver can recover more than the price holds."""
+    from qcore.models.black_scholes import greeks
+
+    worst = worst_all = 0.0
+    n = n_all = 0
     for right in (Right.CALL, Right.PUT):
         for k in np.linspace(50, 200, 31):
             for t in (0.02, 0.1, 0.5, 1, 2, 5):
                 for v in (0.05, 0.15, 0.3, 0.6, 1.2):
                     x = BsInputs(100.0, float(k), t, 0.04, 0.013, v)
-                    from qcore.models.black_scholes import greeks
-
-                    if greeks(right, x).vega < 1e-6:
+                    vega = greeks(right, x).vega
+                    if vega < 1e-6:
                         continue
                     iv = implied_vol(right, price(right, x), 100.0, float(k), t, 0.04, 0.013)
-                    worst, n = max(worst, abs(iv - v)), n + 1
-    return {"cases": n, "max_vol_error": float(f"{worst:.3g}")}
+                    err = abs(iv - v)
+                    worst_all, n_all = max(worst_all, err), n_all + 1
+                    if vega >= 1e-2:
+                        worst, n = max(worst, err), n + 1
+    return {
+        "cases": n,
+        "max_vol_error": float(f"{worst:.3g}"),
+        "rule": "vega at least 0.01 per unit vol (a vol point moves the price by 1e-4 on spot 100)",
+        "cases_incl_tiny_vega": n_all,
+        "max_vol_error_incl_tiny_vega": float(f"{worst_all:.3g}"),
+    }
 
 
 def heston_vs_quantlib() -> dict[str, Any]:
@@ -492,15 +508,18 @@ Best: **{h["best"]}**, which the spread calculation uses. {h["note"]}.
 
 ## CDS (ISDA standard model) against QuantLib
 
-{c["contracts"]} contracts (8 synthetic names, 6 tenors, every tenth Treasury day):
+{c["contracts"]} contracts (8 synthetic names, 6 tenors, on {c["days"]} days: every tenth
+Treasury day that has an HQM month to scale from):
 largest NPV difference {c["max_npv_error_per_unit_notional"]} per unit notional, largest par
 spread difference {c["max_par_spread_error_bp"]} bp, largest bootstrap repricing error
 {c["max_bootstrap_reprice_error_bp"]} bp (acceptance: 0.01 bp).
 
 ## Black-Scholes and Heston
 
-- Implied vol round trip, {iv["cases"]} cases: largest vol error {iv["max_vol_error"]}
-  (acceptance 1e-10).
+- Implied vol round trip, {iv["cases"]} cases with {iv["rule"]}: largest vol error
+  {iv["max_vol_error"]} (acceptance 1e-10). Including {iv["cases_incl_tiny_vega"]} cases down to
+  vega 1e-6, where one binary digit of the premium moves the vol by more than that, the
+  largest is {iv["max_vol_error_incl_tiny_vega"]}.
 - Heston against QuantLib's analytic engine, {he["cases"]} prices ({he["expiries"]}, 12 random
   parameter sets): largest error {he["max_price_error"]} (acceptance 1e-8).
 

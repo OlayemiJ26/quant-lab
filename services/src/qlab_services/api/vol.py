@@ -214,6 +214,7 @@ class VolService:
             "greeks": None,
             "convergence": None,
             "reference": None,
+            "reference_from": None,
         }
         kind = BarrierKind(barrier_kind)
         level = barrier if barrier is not None else (0.85 if kind.down else 1.15) * s.spot
@@ -224,6 +225,7 @@ class VolService:
                 raise ValueError("finite differences are for Black-Scholes here")
             ref = float(heston_price(r, s.spot, k, expiry_years, s.rate, s.div_yield, hp)[0])
             out["heston_params"] = body["heston"]["fitted"]
+            out["reference_from"] = "the Heston formula"
             if method == "analytic":
                 out["price"] = _r(ref, 6)
             else:
@@ -245,6 +247,7 @@ class VolService:
         if style == "european":
             g = greeks(r, x)
             out["reference"] = _r(g.price)
+            out["reference_from"] = "the Black-Scholes formula"
             out["greeks"] = {
                 "delta": _r(g.delta),
                 "gamma": _r(g.gamma),
@@ -274,6 +277,7 @@ class VolService:
                 raise ValueError("no closed form for American options: use fd or mc")
             fd = black_scholes_fd(r, x, american=True)
             out["reference"] = _r(fd.price)
+            out["reference_from"] = "finite differences"
             out["european"] = _r(greeks(r, x).price)
             if method == "fd":
                 out.update(
@@ -293,6 +297,7 @@ class VolService:
             out.update(barrier=level, barrier_kind=kind.value)
             fd = black_scholes_fd(r, x, barrier=level, barrier_kind=kind)
             out["reference"] = _r(fd.price)
+            out["reference_from"] = "finite differences"
             if method == "analytic":
                 raise ValueError("barrier options are priced here by fd or mc")
             if method == "fd":
@@ -323,6 +328,9 @@ class VolService:
             std_error=_r(res.std_error),
             variance_ratio=_r(res.variance_ratio, 1),
         )
+        # No formula exists: the control-variate estimate, far more precise, is the yardstick.
+        out["reference"] = _r(res.price)
+        out["reference_from"] = "the control-variate estimate (no formula exists)"
         plain = mc.arithmetic_asian(r, x, fixings, paths, seed, antithetic=False, control=False)
         out["plain_std_error"] = _r(plain.std_error)
         out["convergence"] = self._convergence(
