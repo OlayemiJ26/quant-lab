@@ -10,7 +10,17 @@ from datetime import UTC, date, datetime, timedelta
 import pykx as kx
 import pytest
 
-from qcore.data import Bar, BarInterval, DailyObservation, Quote, Side, Trade, Venue
+from qcore.data import (
+    Bar,
+    BarInterval,
+    BondPrice,
+    DailyObservation,
+    Quote,
+    SecurityType,
+    Side,
+    Trade,
+    Venue,
+)
 from qlab_services.api.store import KdbStore
 from qlab_services.kdb_handler.columns import columns_for
 from qlab_services.kdb_handler.service import KdbConnection, replay_from_midnight_s
@@ -55,6 +65,14 @@ def test_kdb_store_reads_rdb_then_hdb() -> None:
         DailyObservation("SONIA", date(2025, 12, 19), 3.96, "boe", T1 + HOUR),
     ]
     feed.send("daily", columns_for("daily", obs))
+    # Two prints of one note: the later one (a revision) and the earlier one both stay.
+    bonds = [
+        BondPrice("91282CLW9", date(2025, 12, 19), SecurityType.NOTE, 4.25, date(2034, 11, 15),
+                  99.5, 99.52, 99.51, "fedinvest", T1),
+        BondPrice("91282CLW9", date(2025, 12, 19), SecurityType.NOTE, 4.25, date(2034, 11, 15),
+                  None, 99.55, 99.6, "fedinvest", T1 + HOUR),
+    ]  # fmt: skip
+    feed.send("bondPrice", columns_for("bondPrice", bonds))
     feed.send(
         "trade",
         columns_for("trade", [Trade(Venue.BINANCE, "BTCUSDT", 99, 10.0, 1.0, Side.BUY, T1, T1)]),
@@ -77,6 +95,10 @@ def test_kdb_store_reads_rdb_then_hdb() -> None:
         every = store.daily(["SONIA"], date(2025, 12, 1), date(2025, 12, 31), None)
         assert every == obs
         assert store.daily(["SONIA"], date(2025, 12, 1), date(2025, 12, 31), T1) == obs[:1]
+        # The Rates page's bond query: everything, then only what was known at T1.
+        assert store.bonds(date(2025, 12, 1), date(2025, 12, 31), None) == bonds
+        assert store.bonds(date(2025, 12, 1), date(2025, 12, 31), T1) == bonds[:1]
+        assert store.bonds(date(2025, 12, 20), date(2025, 12, 31), None) == []
 
     # The latest BTC quote has no exchange time, like every real Binance quote.
     quotes = [
@@ -93,7 +115,7 @@ def test_kdb_store_reads_rdb_then_hdb() -> None:
     stats = store.stats()
     assert isinstance(stats["started"], int) and stats["started"] > 0
     # The handler's reload check reads these: table names to counts, from the real RDB.
-    assert set(stats["rows"]) == {"trade", "quote", "bar1s", "bar1m", "daily"}
+    assert set(stats["rows"]) == {"trade", "quote", "bar1s", "bar1m", "daily", "bondPrice"}
     handler_view = KdbConnection(HOST, rdb_port).stats(connect=True)
     assert handler_view["rows"]["bar1m"] == 4
     assert replay_from_midnight_s(handler_view, datetime.now(UTC)) is None  # not empty
@@ -102,7 +124,7 @@ def test_kdb_store_reads_rdb_then_hdb() -> None:
 
     with kx.SyncQConnection(HOST, rdb_port) as q:
         saved = q(".qlab.eod 2025.12.20").py()
-        assert saved["bar1m"] == 4 and saved["daily"] == 2
+        assert saved["bar1m"] == 4 and saved["daily"] == 2 and saved["bondPrice"] == 2
         assert q("count bar1m").py() == 0
     check()  # now all in the HDB
 
