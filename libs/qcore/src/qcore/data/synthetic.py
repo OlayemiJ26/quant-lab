@@ -93,3 +93,87 @@ def synthetic_cds_quotes(day: date, high_grade_bp: dict[float, float]) -> list[S
             s = five * n.multiple * name_factor * wobble * ((1 - n.flatten) * shape + n.flatten)
             out.append(SyntheticCdsQuote(n.code, n.rating, day, t, round(s, 2), n.recovery))
     return out
+
+
+# ---- Synthetic equity vol surface -----------------------------------------------------------
+#
+# An invented index, "SYN-IDX". Each day's option quotes come from known Heston parameters,
+# then get seeded noise and a bid-ask spread, so a calibration can be scored against the truth.
+
+SURFACE_EXPIRIES = (7 / 365, 14 / 365, 1 / 12, 2 / 12, 3 / 12, 6 / 12, 9 / 12, 1.0, 1.5, 2.0)
+SURFACE_Z = (-2.6, -2.0, -1.5, -1.0, -0.6, -0.3, 0.0, 0.3, 0.6, 1.0, 1.4, 1.8)
+SURFACE_RATE = 0.040  # flat, continuously compounded; stated wherever the surface is shown
+SURFACE_DIV = 0.013
+TRUE_KAPPA, TRUE_THETA, TRUE_SIGMA, TRUE_RHO = 2.1, 0.035, 0.55, -0.68
+
+
+@dataclass(frozen=True, slots=True)
+class SyntheticOptionQuote:
+    expiry: float  # years
+    strike: float
+    bid_vol: float
+    ask_vol: float
+    mid_vol: float
+    true_vol: float  # before noise: what the known Heston parameters give
+    synthetic: bool = True
+
+
+@dataclass(frozen=True, slots=True)
+class SyntheticSurface:
+    underlying: str
+    day: date
+    spot: float
+    rate: float
+    div_yield: float
+    true_v0: float
+    true_kappa: float
+    true_theta: float
+    true_sigma: float
+    true_rho: float
+    quotes: tuple[SyntheticOptionQuote, ...]
+    synthetic: bool = True
+
+
+def _normal(*parts: object) -> float:
+    """A deterministic standard normal draw (Box-Muller on two seeded uniforms)."""
+    u1 = max(_unit(*parts, "u1"), 1e-300)
+    u2 = _unit(*parts, "u2")
+    return math.sqrt(-2 * math.log(u1)) * math.cos(2 * math.pi * u2)
+
+
+def synthetic_vol_surface(day: date, noise: bool = True) -> SyntheticSurface:
+    """The day's SYN-IDX surface. Spot and v0 move from day to day; kappa, theta, sigma and
+    rho stay fixed. Noise is 0.15 vol points (standard deviation) on the mid, and the bid-ask
+    spread widens for short expiries and far strikes."""
+    from qcore.models.black_scholes import Right, implied_vol
+    from qcore.models.heston import HestonParams, price
+
+    d = day.isoformat()
+    spot = round(5000.0 * math.exp(0.15 * (_unit("spot", d) - 0.5)), 2)
+    v0 = 0.028 * (0.7 + 0.7 * _unit("v0", d))
+    p = HestonParams(v0, TRUE_KAPPA, TRUE_THETA, TRUE_SIGMA, TRUE_RHO)
+    quotes = []
+    for t in SURFACE_EXPIRIES:
+        fwd = spot * math.exp((SURFACE_RATE - SURFACE_DIV) * t)
+        atm = math.sqrt(p.theta + (p.v0 - p.theta) * (1 - math.exp(-p.kappa * t)) / (p.kappa * t))
+        strikes = sorted(
+            {round(fwd * math.exp(z * atm * math.sqrt(t)) / 5) * 5.0 for z in SURFACE_Z}
+        )
+        calls = price(Right.CALL, spot, strikes, t, SURFACE_RATE, SURFACE_DIV, p)
+        for k, c in zip(strikes, calls, strict=True):
+            right = Right.CALL if k >= fwd else Right.PUT
+            prem = c if right is Right.CALL else c - math.exp(-SURFACE_RATE * t) * (fwd - k)
+            try:
+                true_vol = implied_vol(right, prem, spot, k, t, SURFACE_RATE, SURFACE_DIV)
+            except ValueError:
+                continue  # too far out to carry a price
+            z = math.log(k / fwd) / (atm * math.sqrt(t))
+            half = 0.0025 + 0.002 * abs(z) + 0.004 * math.sqrt(1 / 12 / t)  # half spread
+            mid = true_vol + (0.0015 * _normal("vol", d, t, k) if noise else 0.0)
+            if not noise:
+                half = 0.0
+            quotes.append(SyntheticOptionQuote(t, k, mid - half, mid + half, mid, true_vol))
+    return SyntheticSurface(
+        "SYN-IDX", day, spot, SURFACE_RATE, SURFACE_DIV,
+        v0, TRUE_KAPPA, TRUE_THETA, TRUE_SIGMA, TRUE_RHO, tuple(quotes),
+    )  # fmt: skip
